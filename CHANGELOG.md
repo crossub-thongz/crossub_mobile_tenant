@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29
+
+### Changed
+- The old addresses `tenant.crossub.com.au` and `apply.crossub.com.au` send page requests on to the same path on `tenant.crossub.com` and `apply.crossub.com` (permanent redirect, `/api` left alone so an open tab keeps working)
+
 ## 2026-11-13
 
 ### Added
