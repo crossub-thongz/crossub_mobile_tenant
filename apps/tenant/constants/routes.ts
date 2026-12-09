@@ -1,5 +1,6 @@
 export const ROUTES = {
   DASHBOARD: '/dashboard',
+  ACTIVITY: '/activity',
   LOGIN: '/login',
   FORGOT_PASSWORD: '/forgot-password',
   RESET_PASSWORD: '/reset-password',
@@ -28,6 +29,7 @@ export const ROUTES = {
   DOCUMENTS: '/documents',
   TUTORIAL: '/tutorial',
   FAQ: '/faq',
+  HELP: '/help',
   ONBOARDING_GUIDE: '/onboarding-guide',
   SYSTEM_ACCESS_AGREEMENT: '/system-access-agreement',
 } as const;
@@ -35,6 +37,7 @@ export const ROUTES = {
 export const PUBLIC_ROUTE_PATTERNS = [
   /^\/login\/?$/,
   /^\/forgot-password\/?$/,
+  /^\/invite\/?$/,
   /^\/reset-password(\/|$)/,
   /^\/properties(\/|$)/,
 ];
@@ -73,3 +76,11 @@ export const routineInspection = (id: string) => `/inspections/routine/${id}`;
 export const outgoingReport = (id: string) => `/vacating/outgoing/${id}`;
 export const statementDetail = () => ROUTES.STATEMENT;
 export const leaseDocumentView = (id: string) => `/lease/documents/${id}`;
+
+/** Signed-in menu. Same four items as the CROSSUB phone app. */
+export const SIGNED_IN_MENU = [
+  { href: ROUTES.ONBOARDING, label: 'Onboarding' },
+  { href: ROUTES.RENEWAL, label: 'Lease renewal' },
+  { href: ROUTES.TUTORIAL, label: 'App tutorial' },
+  { href: ROUTES.FAQ, label: 'FAQ' },
+] as const;

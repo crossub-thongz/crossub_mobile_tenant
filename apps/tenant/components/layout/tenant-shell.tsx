@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Bell,
-  Building2,
-  Home,
+  CreditCard,
   KeyRound,
+  List,
   LogOut,
   Menu,
-  MessageSquare,
-  Wallet,
+  MessageCircle,
+  RefreshCw,
+  UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -18,35 +19,63 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { useTenantData } from '@/components/providers/tenant-data-provider';
 import { RentReviewNoticeAlert } from '@/components/tenant/rent-review-notice-alert';
 import { Button } from '@/components/ui/button';
-import { isApplicantRoute, ROUTES } from '@/constants/routes';
+import { isApplicantRoute, ROUTES, SIGNED_IN_MENU } from '@/constants/routes';
 import { cn, displayName } from '@/lib/utils';
 
 const PRIMARY_NAV = [
-  { href: ROUTES.DASHBOARD, label: 'Home', icon: Home },
-  { href: ROUTES.PROPERTY, label: 'Property', icon: Building2 },
-  { href: ROUTES.ACCOUNTING, label: 'Accounting', icon: Wallet },
-  { href: ROUTES.MESSAGES, label: 'Message', icon: MessageSquare },
+  { href: ROUTES.ACTIVITY, label: 'Activity', icon: List, home: false },
+  { href: ROUTES.MESSAGES, label: 'Inbox', icon: MessageCircle, home: false },
+  { href: ROUTES.DASHBOARD, label: 'Home', icon: RefreshCw, home: true },
+  { href: ROUTES.ACCOUNTING, label: 'Payments', icon: CreditCard, home: false },
+  { href: ROUTES.PROFILE, label: 'Profile', icon: UserRound, home: false },
 ] as const;
 
-const MORE_NAV = [
-  { href: ROUTES.PROPERTIES, label: 'Browse listings' },
-  { href: ROUTES.APPLICATIONS, label: 'Applications' },
-  { href: ROUTES.ONBOARDING, label: 'Onboarding' },
-  { href: ROUTES.RENEWAL, label: 'Lease renewal' },
-  { href: ROUTES.NOTIFICATIONS, label: 'Notifications' },
-  { href: ROUTES.DOCUMENTS, label: 'Documents' },
-  { href: ROUTES.SETTINGS, label: 'Settings' },
-  { href: ROUTES.PROFILE, label: 'Profile' },
-  { href: ROUTES.TUTORIAL, label: 'App tutorial' },
-  { href: ROUTES.FAQ, label: 'FAQ' },
-] as const;
+const MORE_NAV = SIGNED_IN_MENU;
 
 function isActive(pathname: string, href: string): boolean {
   if (href === ROUTES.DASHBOARD) return pathname === href;
+  if (href === ROUTES.ACTIVITY) {
+    return (
+      pathname === href ||
+      pathname.startsWith('/repairs') ||
+      pathname.startsWith('/inspections') ||
+      pathname.startsWith('/vacating') ||
+      pathname.startsWith('/rent-review') ||
+      pathname.startsWith('/termination') ||
+      pathname.startsWith('/renewal') ||
+      pathname.startsWith('/onboarding')
+    );
+  }
+  if (href === ROUTES.ACCOUNTING) {
+    return pathname === href || pathname.startsWith(`${href}/`) || pathname.startsWith('/payments');
+  }
+  if (href === ROUTES.PROFILE) {
+    return (
+      pathname === href ||
+      pathname.startsWith('/settings') ||
+      pathname.startsWith('/documents') ||
+      pathname.startsWith('/applications') ||
+      pathname.startsWith('/faq') ||
+      pathname.startsWith('/tutorial') ||
+      pathname.startsWith('/lease') ||
+      pathname.startsWith('/property') ||
+      pathname.startsWith('/help')
+    );
+  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-const BOTTOM_NAV_HEIGHT = '4rem';
+function isTabRoot(pathname: string): boolean {
+  return (
+    pathname === ROUTES.DASHBOARD ||
+    pathname === ROUTES.ACTIVITY ||
+    pathname === ROUTES.MESSAGES ||
+    pathname === ROUTES.ACCOUNTING ||
+    pathname === ROUTES.PROFILE
+  );
+}
+
+const BOTTOM_NAV_HEIGHT = '6.75rem';
 
 export function TenantShell({
   children,
@@ -72,6 +101,7 @@ export function TenantShell({
   // Guest listing / check-in / apply must not show the signed-in bottom nav while
   // `/auth/me` is still resolving — that chrome routes people into /dashboard → login.
   const applicantMode = isApplicantRoute(pathname) && status !== 'authed';
+  const tabRoot = !applicantMode && isTabRoot(pathname);
   const openInspectionGuestPath =
     pathname.includes('/check-in') || pathname.includes('/apply');
   const showRentReviewAlert =
@@ -89,7 +119,7 @@ export function TenantShell({
     const observer = new ResizeObserver(updateHeight);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [title, moreOpen, applicantMode]);
+  }, [title, moreOpen, applicantMode, tabRoot]);
 
   const safeBottom = 'env(safe-area-inset-bottom, 0px)';
   const navOffset = `calc(${BOTTOM_NAV_HEIGHT} + ${safeBottom})`;
@@ -105,6 +135,7 @@ export function TenantShell({
 
   return (
     <div className="mx-auto min-h-screen max-w-lg overflow-x-hidden bg-background">
+      {tabRoot ? null : (
       <header
         ref={headerRef}
         className="fixed top-0 left-1/2 z-40 w-full max-w-lg -translate-x-1/2 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
@@ -189,16 +220,17 @@ export function TenantShell({
                 className="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm"
               >
                 <LogOut className="size-4 shrink-0" />
-                Log out
+                Sign out
               </button>
             </div>
           </div>
         )}
       </header>
+      )}
       <main
         className="px-4 py-4"
         style={{
-          paddingTop: headerHeight + 16,
+          paddingTop: tabRoot ? 16 : headerHeight + 16,
           paddingBottom: mainPaddingBottom,
         }}
       >
@@ -214,28 +246,33 @@ export function TenantShell({
         </div>
       )}
       {showBottomNav && (
-        <nav className="fixed bottom-0 left-1/2 z-50 w-full max-w-lg -translate-x-1/2 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-          <div className="flex h-16 items-stretch justify-around px-1">
-            {PRIMARY_NAV.map(({ href, label, icon: Icon }) => {
+        <nav className="pointer-events-none fixed bottom-0 left-1/2 z-50 w-full max-w-lg -translate-x-1/2 px-4 pb-[max(env(safe-area-inset-bottom),10px)]">
+          <div className="pointer-events-auto relative flex items-end rounded-[28px] border border-[#c6ebde] bg-white px-2 pt-3 pb-3">
+            {PRIMARY_NAV.map(({ href, label, icon: Icon, home }) => {
               const active = isActive(pathname, href);
-              const badge =
-                href === ROUTES.MESSAGES && unreadMessages > 0 ? unreadMessages : 0;
+              const badge = href === ROUTES.MESSAGES && unreadMessages > 0;
               return (
                 <Link
                   key={href}
                   href={href}
                   className={cn(
-                    'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium',
-                    active ? 'text-primary' : 'text-muted-foreground',
+                    'relative flex min-w-0 flex-1 flex-col items-center gap-1 text-[11px] font-semibold',
+                    home || active ? 'text-primary' : 'text-[#9aa8a1]',
                   )}
                 >
-                  <Icon className={cn('size-5', active && 'stroke-[2.5]')} />
-                  <span className="truncate">{label}</span>
-                  {badge > 0 && (
-                    <span className="bg-destructive absolute top-2 right-2 flex size-4 items-center justify-center rounded-full text-[9px] text-white">
-                      {badge}
+                  {home ? (
+                    <span className="absolute -top-10 flex size-14 items-center justify-center rounded-full bg-primary text-white shadow-md">
+                      <Icon className="size-6" />
+                    </span>
+                  ) : (
+                    <span className="relative">
+                      <Icon className="size-[22px]" />
+                      {badge ? (
+                        <span className="bg-destructive absolute -top-0.5 -right-1 size-2 rounded-full" />
+                      ) : null}
                     </span>
                   )}
+                  <span className={cn('truncate', home && 'mt-7')}>{label}</span>
                 </Link>
               );
             })}

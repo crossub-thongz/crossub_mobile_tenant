@@ -6,6 +6,7 @@ import { ChevronDown } from 'lucide-react';
 
 import { TenantShell } from '@/components/layout/tenant-shell';
 import { StatusBadge } from '@/components/tenant/status-badge';
+import { UtilityConnectionCard } from '@/components/tenant/utility-connection-card';
 import { useTenantData } from '@/components/providers/tenant-data-provider';
 import { ROUTES } from '@/constants/routes';
 import { isOnboardingChecklistComplete } from '@/lib/new-leasing';
@@ -33,12 +34,18 @@ export default function OnboardingPage() {
   const { onboardingSteps, leasingOnboarding, loading } = useTenantData();
   const [applicationDocsOpen, setApplicationDocsOpen] = useState(false);
   const completed = onboardingSteps.filter((s) => s.status === 'completed').length;
-  const onboardingComplete =
-    leasingOnboarding?.onboardingComplete === true || isOnboardingChecklistComplete(onboardingSteps);
+  const onboardingComplete = onboardingSteps.length > 0 && isOnboardingChecklistComplete(onboardingSteps);
+  const checklistStatus = onboardingComplete
+    ? 'Completed'
+    : onboardingSteps.some((step) => step.status === 'pending')
+      ? 'Action required'
+      : 'In progress';
+  const checklistTone = onboardingComplete ? 'success' : checklistStatus === 'Action required' ? 'danger' : 'warning';
   const applicationDocs = leasingOnboarding?.applicationDocuments ?? [];
 
   return (
     <TenantShell title="Onboarding">
+      {!loading && (leasingOnboarding || onboardingSteps.length > 0) ? <UtilityConnectionCard /> : null}
       <p className="text-muted-foreground mb-4 text-sm">
         {onboardingComplete
           ? 'Your onboarding is complete. You can still review your checklist and documents below.'
@@ -49,8 +56,8 @@ export default function OnboardingPage() {
         <div className="mb-4 rounded-xl border bg-card p-4 text-sm">
           <div className="flex items-start justify-between gap-3">
             <p className="font-semibold">{leasingOnboarding.propertyAddress}</p>
-            {onboardingComplete ? (
-              <StatusBadge label="Completed" variant="success" />
+            {onboardingSteps.length > 0 ? (
+              <StatusBadge label={checklistStatus} variant={checklistTone} />
             ) : null}
           </div>
           <p className="text-muted-foreground mt-1 text-xs">

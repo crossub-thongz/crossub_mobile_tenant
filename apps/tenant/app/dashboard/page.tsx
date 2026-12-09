@@ -1,320 +1,305 @@
 'use client';
 
 import {
-  AlertTriangle,
+  Bell,
   Building2,
   ClipboardList,
-  DoorOpen,
   KeyRound,
-  MessageSquare,
-  TrendingUp,
-  Wallet,
+  Menu,
+  Phone,
   Wrench,
+  X,
 } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
 
-import { HomeSummaryCard } from '@/components/tenant/home-summary-card';
-import { TenancyUpcomingTimers } from '@/components/tenant/tenancy-upcoming-timers';
-import { ArrearsBanner } from '@/components/tenant/arrears-banner';
-import { SectionTitle } from '@/components/tenant/page-intro';
 import { TenantShell } from '@/components/layout/tenant-shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useTenantData } from '@/components/providers/tenant-data-provider';
-import {
-  ingoingReport as ingoingReportPath,
-  outgoingReport as outgoingReportPath,
-  routineInspection as routineInspectionPath,
-  rentReviewDetail,
-  repairDetail,
-  ROUTES,
-} from '@/constants/routes';
+import { ROUTES, SIGNED_IN_MENU, repairDetail, rentReviewDetail, routineInspection } from '@/constants/routes';
 import { hrefWithFrom } from '@/lib/back-navigation';
-import { formatDate } from '@/lib/format-datetime';
-import { findUrgentIngoingInspection, needsIngoingConfirmationAction } from '@/lib/ingoing-inspection';
-import {
-  findUrgentOutgoingInspection,
-  needsOutgoingConfirmationAction,
-} from '@/lib/outgoing-inspection';
-import {
-  findUrgentRoutineInspection,
-  hasRoutineSelfInspectionDraft,
-  needsRoutineInspectionAction,
-} from '@/lib/routine-inspection';
 import { findPendingRentReview } from '@/lib/rent-review';
 import { isActiveMaintenanceRequest } from '@/lib/maintenance-request-filters';
-import { needsVacatingSettlementAction } from '@/lib/end-leasing';
+import { findUrgentRoutineInspection, needsRoutineInspectionAction } from '@/lib/routine-inspection';
 import {
-  findUrgentNewLeasingCase,
-  needsNewLeasingOnboardingAction,
-  NEW_LEASING_STEP_LABEL,
-} from '@/lib/new-leasing';
-import { displayName, formatCurrency } from '@/lib/utils';
+  amountFromWeeklyRent,
+  paymentCycleTitle,
+  resolveLeaseRentCycle,
+} from '@/lib/rent-calculations';
+import { displayName, formatCurrency, formatDate } from '@/lib/utils';
+
+const MENU = SIGNED_IN_MENU;
+
+const MOVE_IN = ['deposit', 'bond', 'lease_signing', 'key_pickup'] as const;
+
+function statusTone(status: string): 'progress' | 'done' | 'attention' {
+  const value = status.toLowerCase();
+  if (value.includes('complete') || value.includes('approved')) return 'done';
+  if (value.includes('action') || value.includes('required')) return 'attention';
+  return 'progress';
+}
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const data = useTenantData();
+  const [menuOpen, setMenuOpen] = useState(false);
   const {
     lease,
-    ingoingReport,
-    ingoingInspections,
-    outgoingReport,
-    outgoingInspections,
-    routineInspections,
+    loading,
+    apiConnected,
+    profileUnlinked,
     maintenance,
-    rentReviews,
-    newLeasingCases,
-    onboardingSteps,
-    messages,
-    rentReceipts,
     inspections,
-    terminationNotice,
+    routineInspections,
+    rentReviews,
+    onboardingSteps,
     vacatingCase,
-  } = useTenantData();
+    arrears,
+    notifications,
+  } = data;
 
   const openRepairs = maintenance.filter(isActiveMaintenanceRequest);
-  const unreadMessages = messages.reduce((s, m) => s + m.unread, 0);
-  const urgentIngoing = findUrgentIngoingInspection(ingoingInspections);
-  const urgentOutgoing = findUrgentOutgoingInspection(outgoingInspections);
+  const needsCompletion = openRepairs.find((item) => item.completionApprovalPending);
+  const pendingReview = findPendingRentReview(rentReviews);
   const urgentRoutine = findUrgentRoutineInspection(routineInspections);
-  const pendingRentReview = findPendingRentReview(rentReviews);
-  const urgentNewLeasing = findUrgentNewLeasingCase(
-    newLeasingCases,
-    onboardingSteps,
-    lease?.propertyId,
+  const routineNeedsAction = urgentRoutine ? needsRoutineInspectionAction(urgentRoutine) : false;
+  const onboardingOpen = onboardingSteps.some(
+    (step) => MOVE_IN.includes(step.id as (typeof MOVE_IN)[number]) && step.status !== 'completed',
   );
-  const needsCompletion = openRepairs.some((r) => r.completionApprovalPending);
+  const keyStep = onboardingSteps.find((step) => step.id === 'key_pickup' && step.status !== 'completed');
+  const unreadNotices = notifications.some((item) => !item.read);
+  const cycle = lease ? resolveLeaseRentCycle(lease) : 'weekly';
+  const rentAmount = lease && lease.rentWeekly > 0 ? amountFromWeeklyRent(lease.rentWeekly, cycle) : 0;
+  const name = user ? displayName(user) : '';
 
-  const summaries = [
-    {
-      title: 'Property details',
-      summary: lease
-        ? `${lease.propertyAddress} · ${formatCurrency(lease.rentWeekly)}/week`
-        : 'No property linked — browse new leasing properties to apply',
-      href: ROUTES.PROPERTY,
-      icon: Building2,
-    },
-    {
-      title: 'Inspection',
-      summary:
-        urgentIngoing && ingoingReport
-          ? `Ingoing ${ingoingReport.confirmedCount}/${ingoingReport.sections.length} confirmed · ${inspections.length} on file`
-          : `${inspections.length} inspection record(s)`,
-      href: ROUTES.PROPERTY,
-      badge:
-        urgentIngoing &&
-        ingoingReport &&
-        needsIngoingConfirmationAction(ingoingReport)
-          ? 'Action'
-          : undefined,
-      icon: ClipboardList,
-    },
-    {
-      title: 'Repair',
-      summary:
-        openRepairs.length > 0
-          ? `${openRepairs.length} active · ${openRepairs[0]?.statusLabel ?? ''}`
-          : 'No open repairs — report an issue anytime',
-      href: ROUTES.REPAIRS,
-      badge: openRepairs.length > 0 ? String(openRepairs.length) : undefined,
-      icon: Wrench,
-    },
-    {
-      title: 'Accounting',
-      summary: lease
-        ? `${rentReceipts.length} receipt(s) · pay rent or view history`
-        : 'Pay rent and view receipts when lease is linked',
-      href: ROUTES.ACCOUNTING,
-      icon: Wallet,
-    },
-    ...(rentReviews.length > 0
-      ? [
-          {
-            title: 'Rent review notice',
-            summary: pendingRentReview
-              ? `Proposed ${formatCurrency(pendingRentReview.proposedRentWeekly)}/week — respond required`
-              : `${rentReviews.length} past review(s)`,
-            href: pendingRentReview
-              ? rentReviewDetail(pendingRentReview.id)
-              : ROUTES.RENT_REVIEW,
-            badge: pendingRentReview ? 'Required' : undefined,
-            icon: TrendingUp,
-          },
-        ]
+  const actions = [
+    { icon: Wrench, title: 'Report issue', subtitle: 'Submit maintenance request', href: '/repairs/new' },
+    { icon: Phone, title: 'Contact us', subtitle: 'Contact us tell us your request', href: ROUTES.MESSAGES_NEW },
+    { icon: ClipboardList, title: 'Inspections', subtitle: 'Manage your inspections', href: ROUTES.INSPECTIONS },
+    ...(keyStep
+      ? [{ icon: KeyRound, title: 'Key handover', subtitle: 'Submit key handover', href: keyStep.href || ROUTES.ONBOARDING }]
       : []),
-    {
-      title: 'Message',
-      summary:
-        unreadMessages > 0
-          ? `${unreadMessages} unread · landlord, agent, or contractor`
-          : 'Contact by leasing, maintenance, inspection, or accounting',
-      href: ROUTES.MESSAGES,
-      badge: unreadMessages > 0 ? String(unreadMessages) : undefined,
-      icon: MessageSquare,
-    },
   ];
 
-  const urgentItems = [
-    terminationNotice && {
-      title: 'Lease termination notice',
-      summary: terminationNotice.reason,
+  const slides: { id: string; title: string; meta: string; value: string; action: string; href: string }[] = [];
+  if (arrears && arrears.stage !== 'resolved') {
+    slides.push({
+      id: 'arrears',
+      title: 'Rent past the paid-to date',
+      meta: `Due on ${formatDate(arrears.dueDate)}`,
+      value: formatCurrency(arrears.outstandingAmount),
+      action: 'Pay now',
+      href: ROUTES.ACCOUNTING,
+    });
+  }
+  if (vacatingCase && vacatingCase.status === 'open') {
+    slides.push({
+      id: 'vacating',
+      title: 'End of lease',
+      meta: 'Vacate',
+      value: vacatingCase.vacatingDate ? formatDate(vacatingCase.vacatingDate) : 'Date on the notice',
+      action: 'Renew now',
       href: ROUTES.TERMINATION,
-      badge: 'Urgent',
-      icon: AlertTriangle,
-      variant: 'urgent' as const,
-    },
-    urgentNewLeasing && {
-      title: needsNewLeasingOnboardingAction(urgentNewLeasing, onboardingSteps)
-        ? 'New lease onboarding'
-        : 'New leasing',
-      summary: needsNewLeasingOnboardingAction(urgentNewLeasing, onboardingSteps)
-        ? `${urgentNewLeasing.propertyAddress} · complete move-in steps`
-        : `${NEW_LEASING_STEP_LABEL[urgentNewLeasing.lifecycleStep]} · ${urgentNewLeasing.propertyAddress}`,
-      href: needsNewLeasingOnboardingAction(urgentNewLeasing, onboardingSteps)
-        ? ROUTES.ONBOARDING
-        : ROUTES.APPLICATIONS,
-      badge: needsNewLeasingOnboardingAction(urgentNewLeasing, onboardingSteps)
-        ? 'Required'
-        : 'Active',
-      icon: KeyRound,
-      variant: 'urgent' as const,
-    },
-    pendingRentReview && {
-      title: 'Rent review notice',
-      summary: `Proposed ${formatCurrency(pendingRentReview.proposedRentWeekly)}/week — ${
-        pendingRentReview.rentNegotiable === true
-          ? 'accept, request a review, or dispute'
-          : 'accept or dispute (non-negotiable)'
-      }`,
-      href: rentReviewDetail(pendingRentReview.id),
-      badge: 'Required',
-      icon: Wallet,
-      variant: 'urgent' as const,
-    },
-    vacatingCase &&
-      needsVacatingSettlementAction(vacatingCase) && {
-        title: 'End of lease settlement',
-        summary: `Confirm bond settlement · respond by ${
-          vacatingCase.tenantConfirmationDueAt
-            ? formatDate(vacatingCase.tenantConfirmationDueAt)
-            : 'deadline'
-        }`,
-        href: ROUTES.VACATING,
-        badge: 'Required',
-        icon: DoorOpen,
-        variant: 'urgent' as const,
-      },
-    vacatingCase &&
-      vacatingCase.status === 'open' &&
-      !needsVacatingSettlementAction(vacatingCase) && {
-        title: 'End of lease',
-        summary: `Vacate ${vacatingCase.vacatingDate} · ${vacatingCase.currentStage.replace('_', ' ')}`,
-        href: ROUTES.VACATING,
-        badge: 'Active',
-        icon: DoorOpen,
-        variant: 'urgent' as const,
-      },
-    needsCompletion && {
-      title: 'Completion approval needed',
-      summary: 'A repair is finished — confirm work completed',
-      href: repairDetail(openRepairs.find((r) => r.completionApprovalPending)!.id),
-      badge: '!',
-      icon: Wrench,
-      variant: 'urgent' as const,
-    },
-    urgentIngoing &&
-      ingoingReport &&
-      needsIngoingConfirmationAction(ingoingReport) && {
-        title: 'Ingoing inspection',
-        summary: 'Confirm each section before move-in is official',
-        href: hrefWithFrom(ingoingReportPath(ingoingReport.id), 'dashboard'),
-        badge: 'Move-in',
-        icon: ClipboardList,
-        variant: 'urgent' as const,
-      },
-    urgentOutgoing &&
-      outgoingReport &&
-      needsOutgoingConfirmationAction(outgoingReport) && {
-        title: 'Outgoing inspection',
-        summary: 'Confirm each section of your move-out condition report',
-        href: hrefWithFrom(outgoingReportPath(outgoingReport.id), 'dashboard'),
-        badge: 'Move-out',
-        icon: ClipboardList,
-        variant: 'urgent' as const,
-      },
-    urgentRoutine &&
-      needsRoutineInspectionAction(urgentRoutine) && {
-        title: 'Routine inspection',
-        summary:
-          urgentRoutine.flow === 'self'
-            ? hasRoutineSelfInspectionDraft(
-                urgentRoutine.scheduleId ?? urgentRoutine.id,
-              )
-              ? 'Continue your self-inspection where you left off'
-              : 'Complete your self-inspection checklist'
-            : 'Be available for your scheduled routine visit',
-        href: hrefWithFrom(routineInspectionPath(urgentRoutine.id), 'dashboard'),
-        badge: 'Required',
-        icon: ClipboardList,
-        variant: 'urgent' as const,
-      },
-  ].filter(Boolean) as Array<{
-    title: string;
-    summary: string;
-    href: string;
-    badge: string;
-    icon: typeof Building2;
-    variant: 'urgent';
-  }>;
+    });
+  }
+  if ((!arrears || arrears.stage === 'resolved') && rentAmount > 0) {
+    slides.push({
+      id: 'rent',
+      title: 'Next rent payment',
+      meta: paymentCycleTitle(cycle),
+      value: formatCurrency(rentAmount),
+      action: 'Pay now',
+      href: ROUTES.ACCOUNTING,
+    });
+  }
+  if (routineNeedsAction && urgentRoutine) {
+    slides.push({
+      id: 'routine',
+      title: 'Routine inspection',
+      meta: '',
+      value: urgentRoutine.flow === 'self' ? 'Begin your self-inspection' : urgentRoutine.scheduledAt ? formatDate(urgentRoutine.scheduledAt) : 'Open the visit',
+      action: 'Open',
+      href: routineInspection(urgentRoutine.id),
+    });
+  }
+  if (onboardingOpen) {
+    slides.push({
+      id: 'onboarding',
+      title: 'Move-in checklist',
+      meta: '',
+      value: 'Deposit, bond, lease, and keys',
+      action: 'Open',
+      href: ROUTES.ONBOARDING,
+    });
+  }
+  if (pendingReview) {
+    slides.push({
+      id: 'review',
+      title: 'Rent review',
+      meta: '',
+      value: `Proposed ${formatCurrency(pendingReview.proposedRentWeekly)} / week`,
+      action: 'Open',
+      href: rentReviewDetail(pendingReview.id),
+    });
+  }
+  if (needsCompletion) {
+    slides.push({
+      id: 'repair-done',
+      title: 'Repair finished',
+      meta: '',
+      value: 'Confirm the work is complete',
+      action: 'Open',
+      href: repairDetail(needsCompletion.id),
+    });
+  }
+
+  const featuredInspection = inspections.find((item) => {
+    const status = item.status.toLowerCase();
+    return !status.includes('complete') && !status.includes('cancel') && !status.includes('publish');
+  });
+  const progress = [
+    ...openRepairs.slice(0, 2).map((item) => ({
+      id: item.id,
+      title: item.description || item.category,
+      subtitle: item.urgency === 'urgent' ? `Urgent · ${item.statusLabel}` : item.statusLabel,
+      href: repairDetail(item.id),
+    })),
+    ...(featuredInspection
+      ? [{
+          id: featuredInspection.id,
+          title: featuredInspection.type === 'routine' ? 'Routine inspection' : featuredInspection.type === 'ingoing' ? 'Ingoing inspection' : 'Outgoing inspection',
+          subtitle: [featuredInspection.status, featuredInspection.scheduledAt ? formatDate(featuredInspection.scheduledAt) : ''].filter(Boolean).join(' · '),
+          href: featuredInspection.href,
+        }]
+      : []),
+  ];
 
   return (
-    <TenantShell title="Home">
-      <div className="space-y-6">
-        <div className="from-primary/10 via-card to-card rounded-2xl border border-primary/20 bg-gradient-to-br p-5">
-          <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-            Welcome back
-          </p>
-          <p className="mt-1 text-lg font-semibold">
-            {user ? displayName(user) : 'Tenant'}
-          </p>
-          {lease ? (
-            <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-              {lease.propertyAddress}
-            </p>
-          ) : (
-            <p className="text-muted-foreground mt-2 text-sm">
-              Your tenancy summary will appear here once a lease is linked.
-            </p>
-          )}
+    <TenantShell>
+      <div className="space-y-3">
+        <section className="space-y-3 rounded-3xl bg-card p-3.5">
+          <div className="flex items-center gap-2">
+            <span className="flex size-9 items-center justify-center rounded-full bg-[#12324a] text-white">
+              <span className="text-sm font-semibold">{name ? name.slice(0, 1) : 'T'}</span>
+            </span>
+            <p className="min-w-0 flex-1 truncate text-lg font-bold text-primary">{name ? `Hi ${name}` : 'Hi'}</p>
+            <Link href={ROUTES.NOTIFICATIONS} aria-label="Notifications" className="relative flex size-9 items-center justify-center rounded-full border border-border">
+              <Bell className="size-[18px]" />
+              {unreadNotices ? <span className="bg-destructive absolute top-1.5 right-2 size-2 rounded-full" /> : null}
+            </Link>
+            <button type="button" aria-label="Menu" onClick={() => setMenuOpen(true)} className="flex size-9 items-center justify-center rounded-full">
+              <Menu className="size-5" />
+            </button>
+          </div>
+          <Link href={lease ? ROUTES.PROPERTY : ROUTES.PROPERTIES} className="flex items-center gap-2.5 rounded-2xl bg-secondary p-3">
+            <Building2 className="size-4 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">
+              <span className="text-muted-foreground block text-[11px]">Current address</span>
+              <span className="block truncate text-sm font-bold">{lease ? lease.propertyAddress : 'No property linked'}</span>
+            </span>
+          </Link>
+        </section>
+
+        <h2 className="pt-1 text-lg font-bold">Quick Actions</h2>
+        <div className="grid grid-cols-2 gap-2.5">
+          {actions.map((action) => (
+            <Link key={action.title} href={action.href} className="flex min-h-[132px] flex-col gap-2 rounded-[22px] bg-card p-4">
+              <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">
+                <action.icon className="size-[18px]" />
+              </span>
+              <span className="text-[15px] font-bold">{action.title}</span>
+              <span className="text-muted-foreground text-xs leading-4">{action.subtitle}</span>
+            </Link>
+          ))}
         </div>
 
-        <ArrearsBanner />
-
-        {lease ? (
-          <TenancyUpcomingTimers
-            lease={lease}
-            routineInspections={routineInspections}
-            rentReviews={rentReviews}
-          />
-        ) : null}
-
-        {urgentItems.length > 0 && (
-          <section>
-            <SectionTitle>Action required</SectionTitle>
-            <div className="space-y-2">
-              {urgentItems.map((item) => (
-                <HomeSummaryCard key={item.title} {...item} />
+        {slides.length > 0 ? (
+          <>
+            <h2 className="pt-1 text-lg font-bold">Needs Your Attention</h2>
+            <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+              {slides.map((slide) => (
+                <Link key={slide.id} href={slide.href} className="flex w-[280px] shrink-0 flex-col gap-3 rounded-[22px] bg-destructive p-4 text-white">
+                  <span className="text-base font-bold">{slide.title}</span>
+                  <span className="flex items-end gap-2">
+                    <span className="min-w-0 flex-1">
+                      {slide.meta ? <span className="block text-xs text-[#ffe4e4]">{slide.meta}</span> : null}
+                      <span className="block text-[22px] leading-tight font-extrabold">{slide.value}</span>
+                    </span>
+                    <span className="rounded-2xl bg-white px-2.5 py-1.5 text-xs font-bold text-primary">{slide.action}</span>
+                  </span>
+                </Link>
               ))}
             </div>
-          </section>
-        )}
+          </>
+        ) : null}
 
-        <section>
-          <SectionTitle>Your tenancy</SectionTitle>
-          <div className="space-y-2">
-            {summaries.map((s) => (
-              <HomeSummaryCard key={s.title} {...s} />
-            ))}
+        {loading ? <p className="text-muted-foreground text-xs">Loading your tenancy…</p> : null}
+        {!loading && !apiConnected && !profileUnlinked ? (
+          <p className="text-destructive text-sm">Could not load your tenancy.</p>
+        ) : null}
+
+            <h2 className="pt-1 text-lg font-bold">In progress</h2>
+        {progress.length === 0 ? (
+          <p className="text-muted-foreground text-xs">Nothing is in progress.</p>
+        ) : (
+          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+            {progress.map((item) => {
+              const tone = statusTone(item.subtitle);
+              const pill = item.subtitle.split(' · ').pop() || item.subtitle;
+              return (
+                <Link key={item.id} href={hrefWithFrom(item.href, 'dashboard')} className="flex w-[260px] shrink-0 items-center gap-2.5 rounded-[22px] bg-card p-3.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
+                    <Wrench className="size-[18px]" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 text-sm font-bold">{item.title}</span>
+                    <span className="text-muted-foreground mt-0.5 block text-xs">{item.subtitle}</span>
+                    <span
+                      className={
+                        tone === 'done'
+                          ? 'mt-1.5 inline-block rounded-xl bg-[#e3f5ef] px-2 py-0.5 text-[11px] font-bold text-primary'
+                          : tone === 'attention'
+                            ? 'mt-1.5 inline-block rounded-xl bg-[#ffe1e1] px-2 py-0.5 text-[11px] font-bold text-destructive'
+                            : 'mt-1.5 inline-block rounded-xl bg-[#fff1d6] px-2 py-0.5 text-[11px] font-bold text-[#c47b12]'
+                      }
+                    >
+                      {pill}
+                    </span>
+                  </span>
+                </Link>
+              );
+            })}
           </div>
-        </section>
+        )}
       </div>
+
+      {menuOpen ? (
+        <div className="fixed inset-0 z-[60]">
+          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/30" onClick={() => setMenuOpen(false)} />
+          <div className="absolute top-0 right-0 flex h-full w-[min(100%,20rem)] flex-col bg-card">
+            <div className="flex items-center justify-between px-4 py-3">
+              <p className="text-muted-foreground text-xs font-medium uppercase">Menu</p>
+              <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {MENU.map((item) => (
+                <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="block px-4 py-3 text-sm">
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="text-destructive px-4 py-4 text-left text-sm font-semibold"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      ) : null}
     </TenantShell>
   );
 }

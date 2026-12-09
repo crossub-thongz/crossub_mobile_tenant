@@ -3,30 +3,30 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* CROSSUB Premium Theme — light default, dark via .dark class (matches crossub_web) */
+/* Same light theme as the tenant phone app. */
 :root {
-  --background: #ffffff;
+  --background: #eff9f6;
   --card: #ffffff;
-  --card-foreground: #020617;
+  --card-foreground: #064063;
   --popover: #ffffff;
-  --popover-foreground: #020617;
-  --foreground: #020617;
-  --primary: #00b894;
+  --popover-foreground: #064063;
+  --foreground: #064063;
+  --primary: #35ba8a;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #020617;
-  --muted: #f1f5f9;
-  --muted-foreground: #334155;
-  --accent: #ecfdf8;
-  --accent-foreground: #065f46;
-  --destructive: #ef4444;
+  --secondary: #e7f7f1;
+  --secondary-foreground: #064063;
+  --muted: #e7f7f1;
+  --muted-foreground: #6d7f78;
+  --accent: #e7f7f1;
+  --accent-foreground: #206f52;
+  --destructive: #e81820;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #00b894;
-  --radius: 0.75rem;
-  --warning: #f59e0b;
-  --success: #00b894;
+  --border: #e6eeea;
+  --input: #e6eeea;
+  --ring: #35ba8a;
+  --radius: 1.125rem;
+  --warning: #c47b12;
+  --success: #35ba8a;
   --info: #3b82f6;
   --surface-overlay: rgba(2, 6, 23, 0.05);
   --surface-border-subtle: rgba(2, 6, 23, 0.1);

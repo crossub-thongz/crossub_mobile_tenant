@@ -428,3 +428,12 @@ export async function submitKeyCollection(
   }
   return res.json() as Promise<TenantLeasingOnboardingDto>;
 }
+
+/** Ask SuperMover to arrange electricity, gas and internet (`POST /tenant/leasing/onboarding/utilities`). */
+export async function requestUtilityConnection(): Promise<{ submittedAt: string }> {
+  return postJson<{ submittedAt: string }>(
+    `${API_BASE}/tenant/leasing/onboarding/utilities`,
+    {},
+    'SuperMover could not take this request. Try again shortly.',
+  );
+}

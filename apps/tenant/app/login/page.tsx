@@ -1,18 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  Mail,
-  MessageCircle,
-  Receipt,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useLayoutEffect, useState } from 'react';
@@ -53,14 +42,10 @@ const loginSchema = z.object({
 
 type LoginValues = z.infer<typeof loginSchema>;
 
-/** Sampled from the Crossub mark (crossub-logo.png / crossub-mark.png). Not the lighter #61C1B0 guess. */
-const TENANT_GREEN = '#2AC48D';
-
 export default function LoginPage() {
   const { refresh, status, user } = useAuth();
   const searchParams = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
-  const [keepSignedIn, setKeepSignedIn] = useState(true);
   const wrongPortal = searchParams.get('wrongPortal') === '1';
 
   useLayoutEffect(() => {
@@ -97,7 +82,7 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401) {
-          toast.error('Invalid email or password.');
+          loginForm.setError('password', { message: 'Invalid password' });
           return;
         }
         toast.error(`Sign in failed (${err.status}). Is crossub_web API running?`);
@@ -110,183 +95,75 @@ export default function LoginPage() {
   const isSubmitting = loginForm.formState.isSubmitting;
 
   return (
-    <div
-      className="relative flex min-h-[calc(100dvh-var(--env-banner-height,0px))] flex-col justify-center pt-6 pb-16 text-[#0D1836]"
-      style={{
-        backgroundColor: '#F6FCFC',
-        backgroundImage: 'url(/login/tenant-bg.svg)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
-    >
-      <header className="mx-auto mb-2 w-full max-w-6xl px-5 sm:px-8 lg:-mt-4 lg:px-10">
-        <div className="flex items-center gap-2.5">
-          <Image src="/crossub-logo.png" alt="" width={36} height={36} priority className="size-9" />
-          <span className="text-[15px] font-bold tracking-[0.16em]">CROSSUB</span>
-        </div>
-      </header>
-
-      <main className="mx-auto mt-12 grid w-full max-w-6xl items-center gap-10 px-5 sm:px-8 lg:mt-16 lg:grid-cols-[minmax(0,1.05fr)_440px] lg:gap-16 lg:px-10">
-        <section className="max-w-xl">
-          <div className="flex items-center gap-3">
-            <span className="h-0.5 w-8 rounded-full" style={{ backgroundColor: TENANT_GREEN }} />
-            <p className="text-xs font-semibold tracking-[0.16em]" style={{ color: TENANT_GREEN }}>
-              TENANT PORTAL
-            </p>
-          </div>
-          <h1 className="mt-5 text-4xl font-semibold tracking-tight text-[#0D1836] sm:text-5xl sm:leading-[1.05]">
-            Manage your rental with ease
-          </h1>
-          <p className="mt-6 max-w-md text-base leading-7 text-[#52647C]">
-            Pay rent, submit maintenance requests and stay connected with your property, all in one
-            place.
-          </p>
-          <ul className="mt-10 space-y-7">
-            <Feature
-              icon={Receipt}
-              title="Simple rent payments"
-              body="Pay securely and view your payment history."
+    <div className="flex min-h-dvh flex-col bg-background px-6 py-8 text-foreground">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-2">
+        <Image src="/crossub-logo.png" alt="" width={88} height={88} priority className="mb-2 size-[88px] rounded-[22px]" />
+        <h1 className="text-center text-[28px] font-extrabold tracking-tight">Your rental home, made simple.</h1>
+        <p className="text-muted-foreground mb-2 text-center text-[13px] leading-5">
+          Sign in with the account from your tenancy invitation.
+        </p>
+        <form onSubmit={loginForm.handleSubmit(onLogin)} className="flex w-full flex-col gap-2.5 rounded-3xl bg-card p-4">
+          <input
+            id="email"
+            type="email"
+            placeholder="Email address"
+            autoComplete="email"
+            className="h-12 w-full rounded-2xl border border-border bg-white px-3 text-sm outline-none focus:border-primary"
+            {...loginForm.register('email')}
+          />
+          {loginForm.formState.errors.email ? (
+            <p className="text-destructive text-[13px]">{loginForm.formState.errors.email.message}</p>
+          ) : null}
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Password"
+              autoComplete="current-password"
+              className="h-12 w-full rounded-2xl border border-border bg-white px-3 pr-12 text-sm outline-none focus:border-primary"
+              {...loginForm.register('password')}
             />
-            <Feature
-              icon={Wrench}
-              title="Request maintenance"
-              body="Report issues and track progress in real time."
-            />
-            <Feature
-              icon={MessageCircle}
-              title="Stay connected"
-              body="Get important updates from your property team."
-            />
-          </ul>
-        </section>
-
-        <section className="w-full justify-self-end rounded-[22px] bg-white p-6 shadow-[0_18px_48px_rgba(13,24,54,0.10)] sm:p-8">
-          <h2 className="text-2xl font-semibold tracking-tight">Welcome back</h2>
-          {/*
-            The old line — "use the email and password your agent gave you" — described a
-            handover that never happened. Nobody was given a password: accounts were
-            provisioned with an emailed setup link. "Create an account" below opens the
-            setup/reset screen, which re-sends that link.
-          */}
-          <p className="mt-1 text-sm text-[#52647C]">Sign in to your tenant account</p>
-
-          <form onSubmit={loginForm.handleSubmit(onLogin)} className="mt-6 space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="email" className="text-sm font-medium">
-                Email address
-              </label>
-              <div className="relative">
-                <Mail className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#8AA0B5]" />
-                <input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  className="h-12 w-full rounded-[9px] border border-[#CED9E4] bg-white pr-3 pl-10 text-sm outline-none placeholder:text-[#9AADC0] focus:border-[#2AC48D]"
-                  {...loginForm.register('email')}
-                />
-              </div>
-              {loginForm.formState.errors.email ? (
-                <p className="text-xs text-[#D45656]">{loginForm.formState.errors.email.message}</p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="password" className="text-sm font-medium">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#8AA0B5]" />
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
-                  autoComplete="current-password"
-                  className="h-12 w-full rounded-[9px] border border-[#CED9E4] bg-white pr-10 pl-10 text-sm outline-none placeholder:text-[#9AADC0] focus:border-[#2AC48D]"
-                  {...loginForm.register('password')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-[#8AA0B5]"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-              {loginForm.formState.errors.password ? (
-                <p className="text-xs text-[#D45656]">{loginForm.formState.errors.password.message}</p>
-              ) : null}
-            </div>
-
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <label className="inline-flex items-center gap-2 text-[#52647C]">
-                <input
-                  type="checkbox"
-                  checked={keepSignedIn}
-                  onChange={(event) => setKeepSignedIn(event.target.checked)}
-                  className="size-4 rounded border-[#CED9E4] accent-[#2AC48D]"
-                />
-                Keep me signed in
-              </label>
-              <Link href={ROUTES.FORGOT_PASSWORD} className="font-medium" style={{ color: TENANT_GREEN }}>
-                Forgot password?
-              </Link>
-            </div>
-
             <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex h-[50px] w-full items-center justify-center gap-2 rounded-[9px] text-sm font-semibold text-white disabled:opacity-70"
-              style={{ backgroundColor: TENANT_GREEN }}
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              className="text-muted-foreground absolute top-0 right-1 flex h-12 w-10 items-center justify-center"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  Signing in...
-                </>
-              ) : (
-                <>
-                  Sign in
-                  <ArrowRight className="size-4" />
-                </>
-              )}
+              {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
             </button>
-          </form>
-
-          <p className="mt-5 text-center text-sm text-[#52647C]">
-            First time here?{' '}
-            <Link href={ROUTES.FORGOT_PASSWORD} className="font-semibold" style={{ color: TENANT_GREEN }}>
-              Create a tenant account
-            </Link>
-          </p>
-        </section>
-      </main>
+          </div>
+          {loginForm.formState.errors.password ? (
+            <p className="text-destructive text-[13px]">{loginForm.formState.errors.password.message}</p>
+          ) : null}
+          <Link href={ROUTES.FORGOT_PASSWORD} className="self-end text-[13px] font-bold text-primary">
+            Forgot Password?
+          </Link>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="flex h-12 items-center justify-center rounded-3xl bg-primary text-base font-bold text-white disabled:opacity-70"
+          >
+            {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : 'Sign in →'}
+          </button>
+        </form>
+        <div className="mt-4 flex flex-col items-center gap-2">
+          <p className="text-muted-foreground text-[13px]">Existing Tenant?</p>
+          <Link href={ROUTES.PROPERTIES} className="font-bold text-primary">
+            Browse listings
+          </Link>
+          <Link href="/invite" className="font-bold text-primary">
+            I have an invitation
+          </Link>
+        </div>
+      </div>
+      <div className="flex justify-center gap-5 pb-2">
+        <a href="https://www.crossub.com/AU/privacy" className="text-muted-foreground text-xs">
+          Privacy policy
+        </a>
+        <a href="https://www.crossub.com/AU/terms" className="text-muted-foreground text-xs">
+          Terms of use
+        </a>
+      </div>
     </div>
-  );
-}
-
-function Feature({
-  icon: Icon,
-  title,
-  body,
-}: {
-  icon: LucideIcon;
-  title: string;
-  body: string;
-}) {
-  return (
-    <li className="flex items-start gap-3">
-      <span
-        className="flex size-11 shrink-0 items-center justify-center rounded-full"
-        style={{ backgroundColor: '#E7F8F3', color: TENANT_GREEN }}
-      >
-        <Icon className="size-5" strokeWidth={1.75} />
-      </span>
-      <span>
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className="mt-1.5 block text-sm leading-6 text-[#52647C]">{body}</span>
-      </span>
-    </li>
   );
 }

@@ -1,54 +1,39 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { TenantShell } from '@/components/layout/tenant-shell';
+import { PageTitle, StepCard, type SliceName } from '@/components/tenant/slice';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes';
 
-const STEPS = [
-  { title: 'Home', body: 'Summary cards for Property, Inspection, Repair, Accounting, and Messages.' },
-  { title: 'Property', body: 'Your lease address, rent, and key dates.' },
-  { title: 'Repair', body: 'Report issues, track progress, message CROSSUB or contractors, approve completion.' },
-  { title: 'Rent review', body: 'When notified, approve, decline, or counter offer — or select move-out date.' },
-  { title: 'New tenants', body: 'Apply from listings → onboarding → keys → ingoing confirmation = official move-in.' },
+const STEPS: { icon: SliceName; title: string; body: string; href: string }[] = [
+  { icon: 'home', title: 'Home', body: 'Summary cards for the property, inspections, repairs, rent, and messages.', href: ROUTES.DASHBOARD },
+  { icon: 'property', title: 'Property', body: 'Your lease address, rent, and key dates.', href: ROUTES.PROPERTY },
+  { icon: 'repairs', title: 'Repairs', body: 'Report an issue and follow it until the work is done.', href: '/repairs/new' },
+  { icon: 'rentReview', title: 'Rent review', body: 'When a notice arrives, read the proposed rent and respond from the app.', href: ROUTES.RENT_REVIEW },
+  { icon: 'newTenants', title: 'New tenants', body: 'Apply from a listing, finish onboarding, collect keys, then confirm the ingoing report.', href: ROUTES.PROPERTIES },
 ];
 
 export default function TutorialPage() {
   const router = useRouter();
 
   const finish = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('crossub_tenant_tutorial_done', '1');
-    }
+    window.localStorage.setItem('crossub_tenant_tutorial_done', '1');
     router.push(ROUTES.DASHBOARD);
   };
 
   return (
-    <TenantShell title="How to use the app">
-      <p className="text-muted-foreground mb-4 text-sm">
-        Required tutorial for every new registration.
-      </p>
-      <ol className="space-y-3">
-        {STEPS.map((s, i) => (
-          <li key={s.title} className="rounded-xl border bg-card p-4 text-sm">
-            <p className="font-semibold">
-              {i + 1}. {s.title}
-            </p>
-            <p className="text-muted-foreground mt-1">{s.body}</p>
-          </li>
+    <TenantShell backHref={ROUTES.HELP}>
+      <div className="space-y-3">
+        <PageTitle title="How to use the app" subtitle="A short tour for a new registration" />
+        {STEPS.map((step, index) => (
+          <StepCard key={step.title} index={index + 1} icon={step.icon} title={step.title} body={step.body} href={step.href} />
         ))}
-      </ol>
-      <Button className="mt-6 w-full" onClick={finish}>
-        Got it — go to Home
-      </Button>
-      <Link
-        href={ROUTES.PROPERTIES}
-        className="text-primary mt-4 block text-center text-xs font-medium"
-      >
-        I&apos;m looking for a property to rent
-      </Link>
+        <Button className="mt-2 h-12 w-full rounded-3xl" onClick={finish}>
+          Got it — go to Home
+        </Button>
+      </div>
     </TenantShell>
   );
 }

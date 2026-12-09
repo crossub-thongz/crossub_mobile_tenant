@@ -1,0 +1,144 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+
+import { TenantShell } from '@/components/layout/tenant-shell';
+import { useTenantData } from '@/components/providers/tenant-data-provider';
+import { ROUTES, repairDetail, rentReviewDetail } from '@/constants/routes';
+import { formatDate } from '@/lib/utils';
+import { isActiveMaintenanceRequest } from '@/lib/maintenance-request-filters';
+
+type ActivityFilter = 'All' | 'Upcoming' | 'Completed';
+type CaseKind = 'Action required' | 'In progress' | 'Completed';
+
+const FILTERS: { id: ActivityFilter; label: string }[] = [
+  { id: 'All', label: 'All' },
+  { id: 'Upcoming', label: 'Upcoming' },
+  { id: 'Completed', label: 'Completed' },
+];
+
+type ActivityItem = {
+  key: string;
+  name: string;
+  detail: string;
+  kind: CaseKind;
+  type: string;
+  href: string;
+};
+
+function closedInspection(status: string): boolean {
+  const value = status.toLowerCase();
+  return value.includes('complete') || value.includes('cancel') || value.includes('publish');
+}
+
+export default function ActivityPage() {
+  const { lease, inspections, maintenance, rentReviews, vacatingCase, onboardingSteps } = useTenantData();
+  const [filter, setFilter] = useState<ActivityFilter>('All');
+  const items: ActivityItem[] = [];
+
+  for (const inspection of inspections) {
+    const closed = closedInspection(inspection.status);
+    items.push({
+      key: `inspection-${inspection.id}`,
+      name: inspection.type === 'routine' ? 'Routine inspection' : inspection.type === 'ingoing' ? 'Ingoing inspection' : 'Outgoing inspection',
+      detail: [inspection.status, inspection.scheduledAt ? formatDate(inspection.scheduledAt) : ''].filter(Boolean).join(' · '),
+      kind: closed ? 'Completed' : 'In progress',
+      type: 'Inspection',
+      href: inspection.href,
+    });
+  }
+
+  const keyStep = onboardingSteps.find((step) => step.id === 'key_pickup');
+  if (keyStep && keyStep.status !== 'completed') {
+    items.push({
+      key: 'keys',
+      name: 'Key collection',
+      detail: 'Confirm key collected',
+      kind: 'In progress',
+      type: 'Key collection',
+      href: keyStep.href || ROUTES.ONBOARDING,
+    });
+  }
+
+  for (const repair of maintenance) {
+    const closed = !isActiveMaintenanceRequest(repair);
+    const needsAction = repair.completionApprovalPending || repair.scheduleApprovalPending || repair.responsibilityAckRequired;
+    items.push({
+      key: `repair-${repair.id}`,
+      name: repair.description || repair.category,
+      detail: repair.statusLabel,
+      kind: needsAction ? 'Action required' : closed ? 'Completed' : 'In progress',
+      type: 'Maintenance',
+      href: repairDetail(repair.id),
+    });
+  }
+
+  for (const review of rentReviews) {
+    items.push({
+      key: `review-${review.id}`,
+      name: 'Rent review',
+      detail: review.propertyAddress,
+      kind: review.status === 'pending' ? 'Action required' : 'Completed',
+      type: 'Leasing',
+      href: rentReviewDetail(review.id),
+    });
+  }
+
+  if (vacatingCase && vacatingCase.status !== 'cancelled') {
+    const settled = vacatingCase.status === 'completed';
+    items.push({
+      key: `vacating-${vacatingCase.id}`,
+      name: 'Notice to vacate',
+      detail: [vacatingCase.propertyAddress, vacatingCase.vacatingDate ? `Vacate ${formatDate(vacatingCase.vacatingDate)}` : ''].filter(Boolean).join(' · '),
+      kind: settled ? 'Completed' : 'In progress',
+      type: 'Vacating',
+      href: ROUTES.VACATING,
+    });
+  }
+
+  const visible = items.filter((item) => filter === 'All' || (filter === 'Completed' ? item.kind === 'Completed' : item.kind !== 'Completed'));
+
+  return (
+    <TenantShell>
+      <div className="space-y-3">
+        <h1 className="text-2xl font-bold">Activity</h1>
+        <div className="flex flex-wrap gap-2">
+          {FILTERS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setFilter(item.id)}
+              className={
+                filter === item.id
+                  ? 'rounded-full border border-primary bg-primary px-3 py-2 text-xs font-semibold text-white'
+                  : 'rounded-full border border-border bg-card px-3 py-2 text-xs font-semibold text-[#78857b]'
+              }
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <section className="overflow-hidden rounded-[18px] bg-card">
+          <Link href={ROUTES.PROPERTY} className="block border-b border-border px-4 py-4">
+            <p className="text-muted-foreground text-xs">{lease?.propertyAddress || 'No property linked'}</p>
+            <p className="mt-1.5 text-xs font-bold text-primary">Change property</p>
+          </Link>
+          {visible.length === 0 ? (
+            <p className="text-muted-foreground px-4 py-6 text-center text-sm">
+              Nothing in {filter.toLowerCase()} for this tenancy.
+            </p>
+          ) : (
+            visible.map((item) => (
+              <Link key={item.key} href={item.href} className="block border-b border-border px-4 py-4 last:border-b-0">
+                <p className="text-[15px] font-bold">{item.name}</p>
+                <p className="text-muted-foreground mt-1 text-xs">{item.detail}</p>
+                <span className="mt-2 inline-block rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-primary">{item.type}</span>
+              </Link>
+            ))
+          )}
+        </section>
+      </div>
+    </TenantShell>
+  );
+}

@@ -13,7 +13,6 @@ import { Label } from '@/components/ui/label';
 import { ROUTES } from '@/constants/routes';
 import { ApiError, api } from '@/lib/api';
 import {
-  needsSystemAccessAgreement,
   tenantPostAuthPath,
   type SystemAccessAgreementView,
 } from '@/lib/tenant-post-auth';
@@ -33,11 +32,6 @@ export default function SystemAccessAgreementPage() {
       return;
     }
     if (status !== 'authed' || !user) return;
-
-    if (!needsSystemAccessAgreement(user)) {
-      router.replace(tenantPostAuthPath(user));
-      return;
-    }
 
     const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
     if (fullName) setSignerName(fullName);
@@ -101,17 +95,23 @@ export default function SystemAccessAgreementPage() {
             <ShieldCheck className="size-6" />
           </div>
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Required before access
+            <p className="text-xs font-extrabold tracking-wide text-primary">
+              Required before you rely on the portal
             </p>
-            <h1 className="text-xl font-semibold text-foreground">System Access Agreement</h1>
+            <h1 className="text-xl font-semibold text-foreground">System access agreement</h1>
           </div>
         </div>
 
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Before using the CROSSUB tenant portal, you must read and accept the system access
-          agreement. Your signed acceptance will be stored for compliance.
-        </p>
+        {user?.systemAccessAccepted ? (
+          <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-foreground">
+            You have already accepted the system access agreement.
+          </p>
+        ) : (
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Before using the CROSSUB tenant portal, you must read and accept the system access
+            agreement. Your signed acceptance will be stored for compliance.
+          </p>
+        )}
 
         {agreement ? (
           <div className="mt-6 rounded-xl border border-border/70 bg-muted/20 p-4">
@@ -135,7 +135,7 @@ export default function SystemAccessAgreementPage() {
           </div>
         ) : null}
 
-        <div className="mt-6 space-y-4">
+        {!user?.systemAccessAccepted ? <div className="mt-6 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="signerName">Full legal name</Label>
             <Input
@@ -158,11 +158,10 @@ export default function SystemAccessAgreementPage() {
               I have read the system access agreement and agree to be bound by its terms.
             </span>
           </label>
-        </div>
-
-        <Button className="mt-6 w-full" disabled={submitting} onClick={() => void onAccept()}>
-          {submitting ? <Loader2 className="size-4 animate-spin" /> : 'Accept and continue'}
-        </Button>
+          <Button className="mt-6 w-full" disabled={submitting} onClick={() => void onAccept()}>
+            {submitting ? <Loader2 className="size-4 animate-spin" /> : 'Accept and continue'}
+          </Button>
+        </div> : null}
       </Card>
     </div>
   );

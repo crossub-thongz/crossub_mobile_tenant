@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { TenantShell } from '@/components/layout/tenant-shell';
+import { ChangePasswordForm } from '@/components/tenant/change-password-form';
 import { ThemeSetting } from '@/components/theme-setting';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes';
@@ -31,13 +32,12 @@ export default function SettingsPage() {
   return (
     <TenantShell title="Settings">
       <div className="space-y-5 text-sm">
+        <ChangePasswordForm />
         <ThemeSetting />
 
         <section className="rounded-xl border bg-card p-4">
           <h2 className="font-semibold">Notification preferences</h2>
-          <p className="text-muted-foreground mt-1 text-xs">
-            Push, in-app, SMS/email per trigger (§16 requirements doc).
-          </p>
+          <p className="text-muted-foreground mt-1 text-xs">Which notices this phone shows.</p>
           <ul className="mt-3 space-y-2">
             {NOTIFICATION_TRIGGERS.map((t) => (
               <li key={t.id}>

@@ -1,12 +1,8 @@
 /**
- * Canonical CROSSUB date/time display (en-AU).
- * Keep in sync with `crossub_web/apps/web/utils/format-datetime.ts`.
- *
- * - Date:        "13 Aug 2026"
- * - Date+time:   "13 Aug 2026, 8:00 pm"
- * - Time:        "8:00 pm"
- *
- * Implemented with Intl (no date-fns) — output matches the admin helpers.
+ * Tenant date/time display. Same rules as the tenant phone app:
+ * dates are always DD/MM/YYYY, times are h:mm am/pm, and neither follows
+ * the browser language. A date-only or UTC-midnight value uses the digits
+ * in the string. Other datetimes use the local calendar.
  */
 
 function toValidDate(input: Date | string): Date | null {
@@ -20,28 +16,23 @@ function fallbackDateLabel(input: Date | string): string {
   return '—';
 }
 
-/** date-fns `aaa` is lowercase; Intl may vary — normalize. */
-function lowerMeridiem(value: string): string {
-  return value.replace(/\b(am|pm)\b/gi, (m) => m.toLowerCase());
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
 }
 
-const DATE_FMT = new Intl.DateTimeFormat('en-AU', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-});
+function fromParts(day: number, month: number, year: number): string {
+  return `${pad(day)}/${pad(month)}/${year}`;
+}
 
-const TIME_FMT = new Intl.DateTimeFormat('en-AU', {
-  hour: 'numeric',
-  minute: '2-digit',
-  hour12: true,
-});
-
-/** Calendar date. Example: "9 Jun 2026". */
+/** Calendar date. Example: "09/06/2026". */
 export function formatDateMedium(input: Date | string): string {
+  if (typeof input === 'string') {
+    const written = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.\d+)?Z)?$/.exec(input.trim());
+    if (written) return `${written[3]}/${written[2]}/${written[1]}`;
+  }
   const d = toValidDate(input);
   if (!d) return fallbackDateLabel(input);
-  return DATE_FMT.format(d);
+  return fromParts(d.getDate(), d.getMonth() + 1, d.getFullYear());
 }
 
 export const formatDate = formatDateMedium;
@@ -50,12 +41,16 @@ export const formatDate = formatDateMedium;
 export function formatTimeShort(input: Date | string): string {
   const d = toValidDate(input);
   if (!d) return fallbackDateLabel(input);
-  return lowerMeridiem(TIME_FMT.format(d));
+  const hours = d.getHours();
+  const minutes = pad(d.getMinutes());
+  const suffix = hours >= 12 ? 'pm' : 'am';
+  const hour12 = hours % 12 || 12;
+  return `${hour12}:${minutes} ${suffix}`;
 }
 
 export const formatTime = formatTimeShort;
 
-/** Date with time. Example: "9 Jun 2026, 3:30 pm". */
+/** Date with time. Example: "09/06/2026, 3:30 pm". */
 export function formatDateTimeMedium(input: Date | string): string {
   const d = toValidDate(input);
   if (!d) return fallbackDateLabel(input);
