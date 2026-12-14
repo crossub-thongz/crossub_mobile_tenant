@@ -63,7 +63,7 @@ export default function NewMessagePage() {
           }
         : null),
   );
-  const [subject, setSubject] = useState('');
+  const [subject, setSubject] = useState(searchParams.get('subject') ?? '');
   const [body, setBody] = useState('');
   const [category, setCategory] = useState<MessageCategory>(
     defaultCat && CATEGORIES.some((c) => c.value === defaultCat) ? defaultCat : 'leasing',

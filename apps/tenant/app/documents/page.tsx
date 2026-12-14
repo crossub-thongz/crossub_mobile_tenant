@@ -5,10 +5,12 @@ import { FileText } from 'lucide-react';
 import { TenantShell } from '@/components/layout/tenant-shell';
 import { DocumentActions } from '@/components/tenant/document-actions';
 import { useTenantData } from '@/components/providers/tenant-data-provider';
+import { belongsToLease } from '@/lib/tenant-selection';
 import { formatDate } from '@/lib/utils';
 
 export default function DocumentsPage() {
-  const { storedDocuments } = useTenantData();
+  const { storedDocuments, lease, loading } = useTenantData();
+  const visible = storedDocuments.filter((item) => !item.propertyAddress || belongsToLease(item, lease));
 
   return (
     <TenantShell title="My documents">
@@ -17,7 +19,8 @@ export default function DocumentsPage() {
         your account.
       </p>
       <div className="space-y-3">
-        {storedDocuments.map((d) => (
+        {loading ? <p className="text-muted-foreground text-sm">Loading your tenancy…</p> : null}
+        {!loading && visible.map((d) => (
           <div key={d.id} className="rounded-xl border bg-card p-4">
             <div className="flex items-start gap-3">
               <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
@@ -44,8 +47,8 @@ export default function DocumentsPage() {
             </div>
           </div>
         ))}
-        {storedDocuments.length === 0 && (
-          <p className="text-muted-foreground text-sm">No documents available yet.</p>
+        {!loading && visible.length === 0 && (
+          <p className="text-muted-foreground text-sm">No documents are on this tenancy yet.</p>
         )}
       </div>
     </TenantShell>

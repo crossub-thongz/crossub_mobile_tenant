@@ -4,6 +4,7 @@ import { ImagePlus, Loader2, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { NativeCameraSnapButton } from '@/components/tenant/native-camera-snap-button';
 import { Label } from '@/components/ui/label';
 import { uploadMaintenancePhotoFile } from '@/lib/crossub-api/tenant-account-client';
 import { cn, resolveEvidenceMimeType } from '@/lib/utils';
@@ -20,10 +21,13 @@ export function MaintenanceMediaUploadField({
   photos,
   onPhotosChange,
   disabled = false,
+  camera = false,
 }: {
   photos: string[];
   onPhotosChange: (urls: string[]) => void;
   disabled?: boolean;
+  /** Opens the in-app camera with 0.5×, 1× and 2×, the same stops as CROS Inspect. */
+  camera?: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
 
@@ -102,6 +106,15 @@ export function MaintenanceMediaUploadField({
         </ul>
       ) : null}
 
+      {camera ? (
+        <NativeCameraSnapButton
+          disabled={disabled || uploading || photos.length >= MAX_FILES}
+          uploading={uploading}
+          label="Take photo"
+          className="h-auto w-full rounded-lg border-dashed py-4"
+          onFiles={(files) => void uploadFiles(files)}
+        />
+      ) : null}
       <label
         className={cn(
           'flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-4 text-xs font-medium transition-colors',
@@ -115,7 +128,7 @@ export function MaintenanceMediaUploadField({
         ) : (
           <ImagePlus className="size-4" />
         )}
-        {uploading ? 'Uploading…' : 'Add photos or videos'}
+        {uploading ? 'Uploading…' : camera ? 'Choose photo or video' : 'Add photos or videos'}
         <input
           type="file"
           accept="image/*,video/*"

@@ -308,15 +308,17 @@ export interface MaintenanceRequest {
   questions: MaintenanceQuestion[];
 }
 
-export type InspectionListType = 'ingoing' | 'outgoing' | 'routine';
+export type InspectionListType = 'ingoing' | 'outgoing' | 'routine' | 'open';
 
 export interface InspectionSummary {
   id: string;
   type: InspectionListType;
+  propertyId?: string;
   propertyAddress: string;
   status: string;
   scheduledAt?: string;
   href: string;
+  reportUrl?: string;
 }
 
 export type MessageCategory =

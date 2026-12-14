@@ -45,6 +45,7 @@ export default function OnboardingPage() {
 
   return (
     <TenantShell title="Onboarding">
+      {loading ? <p className="text-muted-foreground mb-4 text-sm">Loading your tenancy…</p> : null}
       {!loading && (leasingOnboarding || onboardingSteps.length > 0) ? <UtilityConnectionCard /> : null}
       <p className="text-muted-foreground mb-4 text-sm">
         {onboardingComplete

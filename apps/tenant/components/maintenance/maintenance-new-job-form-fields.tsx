@@ -79,6 +79,7 @@ export function MaintenanceNewJobFormFields({
         photos={mediaUrls}
         onPhotosChange={onMediaUrlsChange}
         disabled={disabled}
+        camera
       />
 
       <div>

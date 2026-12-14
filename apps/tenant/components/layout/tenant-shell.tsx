@@ -59,7 +59,10 @@ function isActive(pathname: string, href: string): boolean {
       pathname.startsWith('/tutorial') ||
       pathname.startsWith('/lease') ||
       pathname.startsWith('/property') ||
-      pathname.startsWith('/help')
+      pathname.startsWith('/help') ||
+      pathname.startsWith('/personal') ||
+      pathname.startsWith('/notification-settings') ||
+      pathname.startsWith('/household')
     );
   }
   return pathname === href || pathname.startsWith(`${href}/`);

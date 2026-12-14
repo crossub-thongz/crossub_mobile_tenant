@@ -5,15 +5,18 @@ import Link from 'next/link';
 import { TenantShell } from '@/components/layout/tenant-shell';
 import { useTenantData } from '@/components/providers/tenant-data-provider';
 import { rentReviewDetail } from '@/constants/routes';
+import { belongsToLease } from '@/lib/tenant-selection';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
 export default function RentReviewPage() {
-  const { rentReviews } = useTenantData();
+  const { rentReviews, lease, loading } = useTenantData();
+  const visible = rentReviews.filter((item) => belongsToLease(item, lease));
 
   return (
     <TenantShell title="Rent review">
       <div className="space-y-3">
-        {rentReviews.map((r) => (
+        {loading ? <p className="text-muted-foreground text-sm">Loading your tenancy…</p> : null}
+        {!loading && visible.map((r) => (
           <Link
             key={r.id}
             href={rentReviewDetail(r.id)}
@@ -30,7 +33,7 @@ export default function RentReviewPage() {
             </p>
           </Link>
         ))}
-        {rentReviews.length === 0 && (
+        {!loading && visible.length === 0 && (
           <p className="text-muted-foreground text-sm">
             No rent review notices yet. You will see one here after your property manager
             sends a rent review notice.

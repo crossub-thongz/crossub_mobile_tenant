@@ -26,6 +26,7 @@ import {
   paymentCycleTitle,
   resolveLeaseRentCycle,
 } from '@/lib/rent-calculations';
+import { belongsToLease } from '@/lib/tenant-selection';
 import { displayName, formatCurrency, formatDate } from '@/lib/utils';
 
 const MENU = SIGNED_IN_MENU;
@@ -56,17 +57,29 @@ export default function DashboardPage() {
     vacatingCase,
     arrears,
     notifications,
+    tenancies,
+    leasingOnboarding,
   } = data;
+  const canSwitchProperty = tenancies.filter((item) => ['ACTIVE', 'SIGNED', 'PARTIALLY_SIGNED', 'SENT'].includes(item.status)).length > 1;
 
-  const openRepairs = maintenance.filter(isActiveMaintenanceRequest);
+  const propertyRepairs = maintenance.filter((item) => belongsToLease(item, lease));
+  const propertyInspections = inspections.filter((item) => belongsToLease(item, lease));
+  const propertyRoutines = routineInspections.filter((item) => belongsToLease(item, lease));
+  const propertyReviews = rentReviews.filter((item) => belongsToLease(item, lease));
+  const openRepairs = propertyRepairs.filter(isActiveMaintenanceRequest);
   const needsCompletion = openRepairs.find((item) => item.completionApprovalPending);
-  const pendingReview = findPendingRentReview(rentReviews);
-  const urgentRoutine = findUrgentRoutineInspection(routineInspections);
+  const pendingReview = findPendingRentReview(propertyReviews);
+  const urgentRoutine = findUrgentRoutineInspection(propertyRoutines);
   const routineNeedsAction = urgentRoutine ? needsRoutineInspectionAction(urgentRoutine) : false;
-  const onboardingOpen = onboardingSteps.some(
+  const onboardingForLease = Boolean(
+    leasingOnboarding && belongsToLease(leasingOnboarding, lease),
+  );
+  const onboardingOpen = onboardingForLease && onboardingSteps.some(
     (step) => MOVE_IN.includes(step.id as (typeof MOVE_IN)[number]) && step.status !== 'completed',
   );
-  const keyStep = onboardingSteps.find((step) => step.id === 'key_pickup' && step.status !== 'completed');
+  const keyStep = onboardingForLease
+    ? onboardingSteps.find((step) => step.id === 'key_pickup' && step.status !== 'completed')
+    : undefined;
   const unreadNotices = notifications.some((item) => !item.read);
   const cycle = lease ? resolveLeaseRentCycle(lease) : 'weekly';
   const rentAmount = lease && lease.rentWeekly > 0 ? amountFromWeeklyRent(lease.rentWeekly, cycle) : 0;
@@ -74,7 +87,7 @@ export default function DashboardPage() {
 
   const actions = [
     { icon: Wrench, title: 'Report issue', subtitle: 'Submit maintenance request', href: '/repairs/new' },
-    { icon: Phone, title: 'Contact us', subtitle: 'Contact us tell us your request', href: ROUTES.MESSAGES_NEW },
+    { icon: Phone, title: 'Contact us', subtitle: 'Contact us tell us your request', href: `${ROUTES.MESSAGES_NEW}?subject=${encodeURIComponent('Contact us')}` },
     { icon: ClipboardList, title: 'Inspections', subtitle: 'Manage your inspections', href: ROUTES.INSPECTIONS },
     ...(keyStep
       ? [{ icon: KeyRound, title: 'Key handover', subtitle: 'Submit key handover', href: keyStep.href || ROUTES.ONBOARDING }]
@@ -109,7 +122,7 @@ export default function DashboardPage() {
       meta: paymentCycleTitle(cycle),
       value: formatCurrency(rentAmount),
       action: 'Pay now',
-      href: ROUTES.ACCOUNTING,
+      href: data.showsLedger ? ROUTES.ACCOUNTING : '/accounting/rent-details',
     });
   }
   if (routineNeedsAction && urgentRoutine) {
@@ -153,7 +166,7 @@ export default function DashboardPage() {
     });
   }
 
-  const featuredInspection = inspections.find((item) => {
+  const featuredInspection = propertyInspections.find((item) => {
     const status = item.status.toLowerCase();
     return !status.includes('complete') && !status.includes('cancel') && !status.includes('publish');
   });
@@ -167,7 +180,7 @@ export default function DashboardPage() {
     ...(featuredInspection
       ? [{
           id: featuredInspection.id,
-          title: featuredInspection.type === 'routine' ? 'Routine inspection' : featuredInspection.type === 'ingoing' ? 'Ingoing inspection' : 'Outgoing inspection',
+          title: featuredInspection.type === 'routine' ? 'Routine inspection' : featuredInspection.type === 'ingoing' ? 'Ingoing inspection' : featuredInspection.type === 'open' ? 'Open inspection' : 'Outgoing inspection',
           subtitle: [featuredInspection.status, featuredInspection.scheduledAt ? formatDate(featuredInspection.scheduledAt) : ''].filter(Boolean).join(' · '),
           href: featuredInspection.href,
         }]
@@ -191,13 +204,26 @@ export default function DashboardPage() {
               <Menu className="size-5" />
             </button>
           </div>
-          <Link href={lease ? ROUTES.PROPERTY : ROUTES.PROPERTIES} className="flex items-center gap-2.5 rounded-2xl bg-secondary p-3">
-            <Building2 className="size-4 shrink-0 text-primary" />
-            <span className="min-w-0 flex-1">
-              <span className="text-muted-foreground block text-[11px]">Current address</span>
-              <span className="block truncate text-sm font-bold">{lease ? lease.propertyAddress : 'No property linked'}</span>
-            </span>
-          </Link>
+          {loading ? (
+            <p className="text-muted-foreground text-sm">Loading your tenancy…</p>
+          ) : canSwitchProperty || !lease ? (
+            <Link href={canSwitchProperty ? ROUTES.PROPERTY : ROUTES.PROPERTIES} className="flex items-center gap-2.5 rounded-2xl bg-secondary p-3">
+              <Building2 className="size-4 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1">
+                <span className="text-muted-foreground block text-[11px]">{canSwitchProperty ? 'Switch property' : 'Current address'}</span>
+                <span className="block truncate text-sm font-bold">{lease ? lease.propertyAddress : 'No property linked'}</span>
+              </span>
+              {canSwitchProperty ? <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-white">Change</span> : null}
+            </Link>
+          ) : (
+            <div className="flex items-center gap-2.5 rounded-2xl bg-secondary p-3">
+              <Building2 className="size-4 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1">
+                <span className="text-muted-foreground block text-[11px]">Current address</span>
+                <span className="block truncate text-sm font-bold">{lease.propertyAddress}</span>
+              </span>
+            </div>
+          )}
         </section>
 
         <h2 className="pt-1 text-lg font-bold">Quick Actions</h2>
@@ -213,7 +239,7 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        {slides.length > 0 ? (
+        {!loading && slides.length > 0 ? (
           <>
             <h2 className="pt-1 text-lg font-bold">Needs Your Attention</h2>
             <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
@@ -239,7 +265,9 @@ export default function DashboardPage() {
         ) : null}
 
             <h2 className="pt-1 text-lg font-bold">In progress</h2>
-        {progress.length === 0 ? (
+        {loading ? (
+          <p className="text-muted-foreground text-xs">Loading your tenancy…</p>
+        ) : progress.length === 0 ? (
           <p className="text-muted-foreground text-xs">Nothing is in progress.</p>
         ) : (
           <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">

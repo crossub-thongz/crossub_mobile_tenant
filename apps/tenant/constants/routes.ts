@@ -24,6 +24,8 @@ export const ROUTES = {
   NOTIFICATIONS: '/notifications',
   PROFILE: '/profile',
   SETTINGS: '/settings',
+  PERSONAL: '/personal',
+  NOTIFICATION_SETTINGS: '/notification-settings',
   MESSAGES_NEW: '/messages/new',
   STATEMENT: '/accounting/statement',
   DOCUMENTS: '/documents',

@@ -20,7 +20,7 @@ export default function IngoingReportPage() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const backHref = resolveBackHref(searchParams.get('from'), ROUTES.INSPECTIONS);
-  const { ingoingReport, submitIngoingReturnedReport, apiConnected } = useTenantData();
+  const { ingoingReport, inspections, submitIngoingReturnedReport, apiConnected } = useTenantData();
   const [loadedReport, setLoadedReport] = useState(ingoingReport);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,13 +55,36 @@ export default function IngoingReportPage() {
   }
 
   if (!report) {
+    const listed = inspections.find((item) => item.id === id && item.type === 'ingoing');
+    const reportUrl = listed?.reportUrl ?? (listed?.href.startsWith('http') ? listed.href : undefined);
     return (
       <TenantShell title="Ingoing report" backHref={backHref}>
-        <p className="text-muted-foreground text-sm">
-          {apiConnected
-            ? 'This ingoing inspection is not available. Your property manager will schedule one during your move-in process.'
-            : 'Report not found.'}
-        </p>
+        {listed ? (
+          <div className="space-y-3">
+            <p className="text-sm font-medium">{listed.propertyAddress}</p>
+            <p className="text-muted-foreground text-sm">{listed.status}</p>
+            {reportUrl ? (
+              <a
+                href={reportUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-primary text-primary-foreground flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold shadow-sm"
+              >
+                <FileText className="size-5 shrink-0" />
+                Check inspector report
+                <ExternalLink className="size-4 shrink-0 opacity-90" />
+              </a>
+            ) : (
+              <p className="text-muted-foreground text-sm">No report file is on this inspection.</p>
+            )}
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            {apiConnected
+              ? 'This ingoing inspection is not available. Your property manager will schedule one during your move-in process.'
+              : 'Report not found.'}
+          </p>
+        )}
       </TenantShell>
     );
   }

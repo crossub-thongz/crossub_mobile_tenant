@@ -12,6 +12,7 @@ import { PageTitle, PropertyCard, StepCard, type SliceName } from '@/components/
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes';
 import { acknowledgeTenancyWelcomeGuide } from '@/lib/crossub-api/tenant-account-client';
+import { belongsToLease } from '@/lib/tenant-selection';
 import { needsTenancyWelcomeGuide } from '@/lib/tenant-post-auth';
 
 const STEPS: { icon: SliceName; title: string; body: string }[] = [
@@ -27,7 +28,8 @@ export default function OnboardingGuidePage() {
   const { user, status, refresh } = useAuth();
   const { leasingOnboarding, lease } = useTenantData();
   const [submitting, setSubmitting] = useState(false);
-  const address = leasingOnboarding?.propertyAddress || lease?.propertyAddress || 'Your tenancy';
+  const onboardingForLease = Boolean(leasingOnboarding && belongsToLease(leasingOnboarding, lease));
+  const address = lease?.propertyAddress || leasingOnboarding?.propertyAddress || 'Your tenancy';
 
   const finish = async () => {
     if (status !== 'authed' || !user) {
@@ -62,7 +64,7 @@ export default function OnboardingGuidePage() {
     <TenantShell backHref={ROUTES.HELP}>
       <div className="space-y-3">
         <PageTitle title="Welcome to your tenancy" />
-        <PropertyCard address={address} status={leasingOnboarding ? 'Approved' : undefined} />
+        <PropertyCard address={address} status={onboardingForLease ? 'Approved' : undefined} />
         <p className="text-base font-bold text-[#17324a]">Here is what to expect as you move in:</p>
         {STEPS.map((step, index) => (
           <StepCard key={step.title} index={index + 1} icon={step.icon} title={step.title} body={step.body} href={ROUTES.ONBOARDING} />

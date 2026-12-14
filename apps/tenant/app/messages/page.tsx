@@ -12,7 +12,7 @@ import { cn, formatRelative } from '@/lib/utils';
 type InboxFilter = 'all' | 'unread';
 
 export default function MessagesPage() {
-  const { messages } = useTenantData();
+  const { messages, loading } = useTenantData();
   const [topicFilter, setTopicFilter] = useState<InboxFilter>('all');
 
   const filtered = useMemo(() => {
@@ -52,7 +52,9 @@ export default function MessagesPage() {
         ))}
       </div>
       <div className="space-y-2">
-        {filtered.length === 0 ? (
+        {loading ? (
+          <p className="text-muted-foreground text-xs">Loading your tenancy…</p>
+        ) : filtered.length === 0 ? (
           <p className="text-muted-foreground text-xs">
             {topicFilter === 'unread' ? 'No unread conversations.' : 'No conversations here.'}
           </p>

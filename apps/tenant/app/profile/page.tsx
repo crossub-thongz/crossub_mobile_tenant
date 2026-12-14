@@ -30,10 +30,12 @@ export default function ProfilePage() {
       <div className="space-y-3">
         <h1 className="text-2xl font-bold">My tenancy</h1>
         {status === 'loading' ? <p className="text-muted-foreground text-sm">Loading profile…</p> : null}
-        <section className="rounded-[18px] bg-card p-4">
-          <p className="font-bold">{name}</p>
-          <p className="text-muted-foreground text-xs">{user?.email || 'No email on this account'}</p>
-        </section>
+        {status !== 'loading' ? (
+          <Link href="/personal" className="block rounded-[18px] bg-card p-4">
+            <p className="font-bold">{name}</p>
+            <p className="text-muted-foreground text-xs">{user?.email || 'No email on this account'}</p>
+          </Link>
+        ) : null}
 
         <h2 className="pt-1 text-lg font-bold">My tenancy</h2>
         <section className="overflow-hidden rounded-[18px] bg-card">
@@ -45,8 +47,8 @@ export default function ProfilePage() {
 
         <h2 className="pt-1 text-lg font-bold">Account & preferences</h2>
         <section className="overflow-hidden rounded-[18px] bg-card">
-          <Row href={ROUTES.MESSAGES_NEW} icon={UserRound} title="Personal information" subtitle="Request a correction" />
-          <Row href={ROUTES.NOTIFICATIONS} icon={Bell} title="Notifications" subtitle="Choose your update preferences" />
+          <Row href="/personal" icon={UserRound} title="Personal information" subtitle="Request a correction" />
+          <Row href="/notification-settings" icon={Bell} title="Notifications" subtitle="Choose your update preferences" />
           <Row href={ROUTES.SETTINGS} icon={Lock} title="Privacy & security" subtitle="Password and biometric login" />
           <Row href={ROUTES.HELP} icon={Shield} title="Help & support" subtitle="Get in touch" />
         </section>

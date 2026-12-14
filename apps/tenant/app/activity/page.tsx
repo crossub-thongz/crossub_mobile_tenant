@@ -8,6 +8,7 @@ import { useTenantData } from '@/components/providers/tenant-data-provider';
 import { ROUTES, repairDetail, rentReviewDetail } from '@/constants/routes';
 import { formatDate } from '@/lib/utils';
 import { isActiveMaintenanceRequest } from '@/lib/maintenance-request-filters';
+import { belongsToLease } from '@/lib/tenant-selection';
 
 type ActivityFilter = 'All' | 'Upcoming' | 'Completed';
 type CaseKind = 'Action required' | 'In progress' | 'Completed';
@@ -33,15 +34,15 @@ function closedInspection(status: string): boolean {
 }
 
 export default function ActivityPage() {
-  const { lease, inspections, maintenance, rentReviews, vacatingCase, onboardingSteps } = useTenantData();
+  const { lease, inspections, maintenance, rentReviews, vacatingCase, onboardingSteps, leasingOnboarding, loading } = useTenantData();
   const [filter, setFilter] = useState<ActivityFilter>('All');
   const items: ActivityItem[] = [];
 
-  for (const inspection of inspections) {
+  for (const inspection of inspections.filter((item) => belongsToLease(item, lease))) {
     const closed = closedInspection(inspection.status);
     items.push({
       key: `inspection-${inspection.id}`,
-      name: inspection.type === 'routine' ? 'Routine inspection' : inspection.type === 'ingoing' ? 'Ingoing inspection' : 'Outgoing inspection',
+      name: inspection.type === 'routine' ? 'Routine inspection' : inspection.type === 'ingoing' ? 'Ingoing inspection' : inspection.type === 'open' ? 'Open inspection' : 'Outgoing inspection',
       detail: [inspection.status, inspection.scheduledAt ? formatDate(inspection.scheduledAt) : ''].filter(Boolean).join(' · '),
       kind: closed ? 'Completed' : 'In progress',
       type: 'Inspection',
@@ -49,7 +50,9 @@ export default function ActivityPage() {
     });
   }
 
-  const keyStep = onboardingSteps.find((step) => step.id === 'key_pickup');
+  const keyStep = leasingOnboarding && belongsToLease(leasingOnboarding, lease)
+    ? onboardingSteps.find((step) => step.id === 'key_pickup')
+    : undefined;
   if (keyStep && keyStep.status !== 'completed') {
     items.push({
       key: 'keys',
@@ -61,7 +64,7 @@ export default function ActivityPage() {
     });
   }
 
-  for (const repair of maintenance) {
+  for (const repair of maintenance.filter((item) => belongsToLease(item, lease))) {
     const closed = !isActiveMaintenanceRequest(repair);
     const needsAction = repair.completionApprovalPending || repair.scheduleApprovalPending || repair.responsibilityAckRequired;
     items.push({
@@ -74,7 +77,7 @@ export default function ActivityPage() {
     });
   }
 
-  for (const review of rentReviews) {
+  for (const review of rentReviews.filter((item) => belongsToLease(item, lease))) {
     items.push({
       key: `review-${review.id}`,
       name: 'Rent review',
@@ -121,10 +124,12 @@ export default function ActivityPage() {
         </div>
         <section className="overflow-hidden rounded-[18px] bg-card">
           <Link href={ROUTES.PROPERTY} className="block border-b border-border px-4 py-4">
-            <p className="text-muted-foreground text-xs">{lease?.propertyAddress || 'No property linked'}</p>
+            <p className="text-muted-foreground text-xs">{loading ? 'Loading your tenancy…' : lease?.propertyAddress || 'No property linked'}</p>
             <p className="mt-1.5 text-xs font-bold text-primary">Change property</p>
           </Link>
-          {visible.length === 0 ? (
+          {loading ? (
+            <p className="text-muted-foreground px-4 py-6 text-center text-sm">Loading your tenancy…</p>
+          ) : visible.length === 0 ? (
             <p className="text-muted-foreground px-4 py-6 text-center text-sm">
               Nothing in {filter.toLowerCase()} for this tenancy.
             </p>

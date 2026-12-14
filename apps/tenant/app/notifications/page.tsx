@@ -7,12 +7,16 @@ import { useTenantData } from '@/components/providers/tenant-data-provider';
 import { formatRelative } from '@/lib/utils';
 
 export default function NotificationsPage() {
-  const { notifications, markNotificationRead } = useTenantData();
+  const { notifications, markNotificationRead, loading } = useTenantData();
 
   return (
     <TenantShell title="Notifications">
       <div className="space-y-2">
-        {notifications.map((n) => (
+        {loading ? <p className="text-muted-foreground text-sm">Loading your tenancy…</p> : null}
+        {!loading && notifications.length === 0 ? (
+          <p className="text-muted-foreground text-sm">No notifications yet.</p>
+        ) : null}
+        {!loading && notifications.map((n) => (
           <Link
             key={n.id}
             href={n.href}

@@ -9,15 +9,20 @@ import { ROUTES } from '@/constants/routes';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
 export default function StatementPage() {
-  const { finalStatement } = useTenantData();
+  const { finalStatement, loading } = useTenantData();
+
+  if (loading) {
+    return (
+      <TenantShell title="Final statement" backHref={ROUTES.PAYMENTS}>
+        <p className="text-muted-foreground text-sm">Loading your tenancy…</p>
+      </TenantShell>
+    );
+  }
 
   if (!finalStatement) {
     return (
       <TenantShell title="Final statement" backHref={ROUTES.PAYMENTS}>
-        <p className="text-muted-foreground text-sm">
-          Your final bond statement will appear here after vacating and outgoing inspection are
-          finalized. Calculations confirmed with Accounting/Tony.
-        </p>
+        <p className="text-muted-foreground text-sm">No settlement has been issued yet.</p>
       </TenantShell>
     );
   }

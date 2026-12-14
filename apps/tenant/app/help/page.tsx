@@ -52,7 +52,7 @@ export default function HelpPage() {
           icon="message"
           title="Message your property manager"
           subtitle="Anything the guides do not cover"
-          href={ROUTES.MESSAGES_NEW}
+          href={`${ROUTES.MESSAGES_NEW}?subject=${encodeURIComponent('Message your property manager')}`}
         />
         <IconCard icon="document" title="Privacy policy" subtitle="How CROSSUB handles personal information" href={PRIVACY_URL} />
         <IconCard icon="document" title="Terms of use" subtitle="The terms on the CROSSUB website" href={TERMS_URL} />

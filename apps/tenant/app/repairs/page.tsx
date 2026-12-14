@@ -17,18 +17,20 @@ import {
   isActiveMaintenanceRequest,
   isHistoryMaintenanceRequest,
 } from '@/lib/maintenance-request-filters';
+import { belongsToLease } from '@/lib/tenant-selection';
 
 export default function RepairsPage() {
-  const { maintenance } = useTenantData();
+  const { maintenance, lease, loading } = useTenantData();
+  const propertyRepairs = maintenance.filter((item) => belongsToLease(item, lease));
   const [tab, setTab] = useState<'active' | 'history'>('active');
 
   const active = useMemo(
-    () => maintenance.filter(isActiveMaintenanceRequest),
-    [maintenance],
+    () => propertyRepairs.filter(isActiveMaintenanceRequest),
+    [propertyRepairs],
   );
   const history = useMemo(
-    () => maintenance.filter(isHistoryMaintenanceRequest),
-    [maintenance],
+    () => propertyRepairs.filter(isHistoryMaintenanceRequest),
+    [propertyRepairs],
   );
   const list = tab === 'active' ? active : history;
 
@@ -82,7 +84,9 @@ export default function RepairsPage() {
       )}
 
       <div className="space-y-3">
-        {list.length === 0 ? (
+        {loading ? (
+          <p className="text-muted-foreground text-sm">Loading your tenancy…</p>
+        ) : list.length === 0 ? (
           <EmptyState
             icon={Wrench}
             title={tab === 'active' ? 'No active repairs' : 'No repair history yet'}

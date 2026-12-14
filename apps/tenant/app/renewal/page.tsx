@@ -13,9 +13,17 @@ import { formatDate } from '@/lib/utils';
 
 export default function RenewalPage() {
   const router = useRouter();
-  const { renewal, startVacating } = useTenantData();
+  const { renewal, startVacating, loading } = useTenantData();
   const [moveOut, setMoveOut] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  if (loading) {
+    return (
+      <TenantShell title="Lease renewal">
+        <p className="text-muted-foreground text-sm">Loading your tenancy…</p>
+      </TenantShell>
+    );
+  }
 
   if (!renewal) {
     return (

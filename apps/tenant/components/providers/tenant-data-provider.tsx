@@ -103,6 +103,14 @@ import { LIVE_POLL_MS } from '@/lib/live-sync';
 import { categoryToMessageType } from '@/lib/message-categories';
 import { loadInitialState, type LoadedTenantState } from '@/lib/tenant-data-state';
 import {
+  belongsToLease,
+  readSelectedTenancyId,
+  showsRentLedger,
+  tenancyAccounting,
+  writeSelectedTenancyId,
+} from '@/lib/tenant-selection';
+import type { TenantLedgerEntry, TenantTenancy } from '@/lib/crossub-api/tenant-account-client';
+import {
   nextApplicationRef,
   nextTrackingNumber,
   patchTenantStore,
@@ -197,6 +205,11 @@ interface TenantDataContextValue {
   leasingOnboarding: TenantLeasingOnboardingDto | null;
   refreshLeasingOnboarding: () => Promise<void>;
   lease: LeaseSummary | null;
+  tenancies: TenantTenancy[];
+  ledger: TenantLedgerEntry[];
+  ledgerConnected: boolean;
+  showsLedger: boolean;
+  selectTenancy: (id: string) => void;
   ingoingReport: IngoingReport | null;
   ingoingInspections: IngoingReport[];
   outgoingReport: OutgoingReport | null;
@@ -398,7 +411,11 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
   const [rentReviews, setRentReviews] = useState<RentReviewCase[]>([]);
   const [vacatingState, setVacatingState] = useState<VacatingCase | null>(null);
   const [vacatingDisplay, setVacatingDisplay] = useState<VacatingCase | null>(null);
+  const [vacatingCases, setVacatingCases] = useState<VacatingCase[]>([]);
   const [lease, setLease] = useState<LeaseSummary | null>(null);
+  const [tenancies, setTenancies] = useState<TenantTenancy[]>([]);
+  const [ledger, setLedger] = useState<TenantLedgerEntry[]>([]);
+  const [ledgerConnected, setLedgerConnected] = useState(false);
   const [rentReceipts, setRentReceipts] = useState<RentReceipt[]>([]);
   const [arrears, setArrears] = useState<ArrearsNotice | null>(null);
   const [outstandingBalance, setOutstandingBalance] =
@@ -575,6 +592,7 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
     try {
       const cases = await fetchTenantVacatingCases();
       const mapped = toTenantVacatingCases(cases);
+      setVacatingCases(mapped);
       const primary = pickDisplayVacatingCase(mapped);
       setVacatingState(pickActiveVacatingCase(mapped));
       setVacatingDisplay(primary);
@@ -600,7 +618,7 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
 
     if (status !== 'authed') {
       hasLoadedOnceRef.current = false;
-      if (showBlockingLoad) {
+      if (status === 'guest' && showBlockingLoad) {
         setApiConnected(false);
         setProfileUnlinked(false);
         setSessionExpired(false);
@@ -665,13 +683,16 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
     if (tenancies.status === 'fulfilled') {
       connected = true;
       // Powers both the Lease and Property screens (both read `lease`).
-      setLease(toLeaseSummary(tenancies.value));
+      setTenancies(tenancies.value);
+      setLease(toLeaseSummary(tenancies.value, readSelectedTenancyId()));
     } else {
       noteRejection(tenancies);
     }
 
     if (ledger.status === 'fulfilled') {
       connected = true;
+      setLedger(ledger.value);
+      setLedgerConnected(true);
       setRentReceipts(toRentPaymentReceipts(ledger.value));
       // The thin ledger carries no reliable arrears signal, so clear the seed banners
       // rather than show demo arrears alongside real payments.
@@ -815,6 +836,7 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
     if (vacatingCasesRes.status === 'fulfilled') {
       connected = true;
       const mapped = toTenantVacatingCases(vacatingCasesRes.value);
+      setVacatingCases(mapped);
       const primary = pickDisplayVacatingCase(mapped);
       setVacatingState(pickActiveVacatingCase(mapped));
       setVacatingDisplay(primary);
@@ -1575,6 +1597,13 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
   const applyVacatingCaseUpdate = useCallback((updated: VacatingCase | null) => {
     setVacatingState(updated?.status === 'open' ? updated : null);
     setVacatingDisplay(updated);
+    if (updated) {
+      setVacatingCases((current) => {
+        const index = current.findIndex((item) => item.id === updated.id);
+        if (index === -1) return [updated, ...current];
+        return current.map((item) => (item.id === updated.id ? updated : item));
+      });
+    }
     patchTenantStore({ vacating: updated?.status === 'open' ? updated : null });
   }, []);
 
@@ -1753,7 +1782,8 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
         if (decision === 'accept') {
           try {
             const tenancies = await fetchTenancies();
-            setLease(toLeaseSummary(tenancies));
+            setTenancies(tenancies);
+            setLease(toLeaseSummary(tenancies, readSelectedTenancyId()));
           } catch {
             /* best-effort — property page also reads nextRentReviewOpensOn from the review */
           }
@@ -1836,12 +1866,47 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
     return docs;
   }, [apiDocuments, lease, rentReceipts, paymentProofs]);
 
+  const selectedVacating = useMemo(() => {
+    if (!lease || vacatingCases.length === 0) return vacatingDisplay;
+    const mine = vacatingCases.filter((item) => belongsToLease(item, lease));
+    return pickDisplayVacatingCase(mine);
+  }, [lease, vacatingCases, vacatingDisplay]);
+
+  useEffect(() => {
+    if (!lease || vacatingCases.length === 0) return;
+    const mine = vacatingCases.filter((item) => belongsToLease(item, lease));
+    const next = pickDisplayVacatingCase(mine);
+    setVacatingDisplay((current) => (current?.id === next?.id ? current : next));
+  }, [lease, vacatingCases]);
+
   const activeVacating = useMemo(
-    () => (vacatingDisplay?.status === 'open' ? vacatingDisplay : null),
-    [vacatingDisplay],
+    () => (selectedVacating?.status === 'open' ? selectedVacating : null),
+    [selectedVacating],
   );
 
-  const vacatingCase = useMemo(() => vacatingDisplay, [vacatingDisplay]);
+  const vacatingCase = useMemo(() => selectedVacating, [selectedVacating]);
+
+  const showsLedger =
+    Boolean(lease) &&
+    ledgerConnected &&
+    showsRentLedger(tenancyAccounting(tenancies.find((item) => item.id === lease?.id) ?? {}));
+
+  const liveFinalStatement = useMemo(() => {
+    if (!showsLedger || !vacatingCase) return null;
+    const summary = vacatingCase.repairQuoteSettlementSummary;
+    if (!summary && vacatingCase.refundAmount == null && vacatingCase.debtAmount == null) return null;
+    return {
+      id: vacatingCase.id,
+      propertyAddress: vacatingCase.propertyAddress,
+      totalBond: summary?.bondHeld ?? 0,
+      rentArrears: summary?.unpaidRent ?? 0,
+      unpaidBills: summary?.unpaidBills ?? 0,
+      deductions: summary?.maintenanceCost ?? 0,
+      finalRefund: summary?.netRefund ?? vacatingCase.refundAmount ?? 0,
+      finalizedAt: vacatingCase.vacatingDate,
+      pdfAvailable: false,
+    };
+  }, [showsLedger, vacatingCase]);
 
   const displayedInspections = useMemo(() => {
     const routineCards = toRoutineInspectionSummaries(routineInspections);
@@ -1897,6 +1962,14 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
       leasingOnboarding,
       refreshLeasingOnboarding,
       lease,
+      tenancies,
+      ledger,
+      ledgerConnected,
+      showsLedger,
+      selectTenancy: (id: string) => {
+        writeSelectedTenancyId(id);
+        setLease(toLeaseSummary(tenancies, id));
+      },
       ingoingReport: ingoing,
       outgoingReport: outgoing,
       maintenance,
@@ -1934,7 +2007,7 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
       submitVacatingKeyReturn,
       acceptVacatingResponsibilities,
       declineVacatingResponsibilities,
-      finalStatement,
+      finalStatement: liveFinalStatement,
       arrears,
       paymentProofs,
       outstandingBalance,
@@ -1970,6 +2043,9 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
       leasingOnboarding,
       refreshLeasingOnboarding,
       lease,
+      tenancies,
+      ledger,
+      ledgerConnected,
       ingoing,
       outgoing,
       maintenance,
@@ -2007,7 +2083,7 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
       submitVacatingKeyReturn,
       acceptVacatingResponsibilities,
       declineVacatingResponsibilities,
-      finalStatement,
+      liveFinalStatement,
       arrears,
       paymentProofs,
       outstandingBalance,

@@ -11,6 +11,7 @@ import { ROUTES } from '@/constants/routes';
 export default function VacatingPage() {
   const {
     vacatingCase,
+    loading,
     apiConnected,
     startVacating,
     cancelVacatingCase,
@@ -25,6 +26,14 @@ export default function VacatingPage() {
     declineVacatingResponsibilities,
   } = useTenantData();
   const [starting, setStarting] = useState(false);
+
+  if (loading) {
+    return (
+      <TenantShell title="End of lease">
+        <p className="text-muted-foreground text-sm">Loading your tenancy…</p>
+      </TenantShell>
+    );
+  }
 
   if (!vacatingCase) {
     return (

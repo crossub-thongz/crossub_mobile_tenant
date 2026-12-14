@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useTenantData } from '@/components/providers/tenant-data-provider';
@@ -21,7 +21,7 @@ type MethodId = (typeof METHODS)[number]['id'];
 
 const PROOF_MAX_BYTES = 4 * 1024 * 1024;
 
-export function PayRentCard() {
+export function PayRentCard({ children }: { children?: ReactNode }) {
   const { lease, arrears, outstandingBalance, refresh } = useTenantData();
   const [method, setMethod] = useState<MethodId | null>(null);
   const [proof, setProof] = useState<File | null>(null);
@@ -74,7 +74,9 @@ export function PayRentCard() {
           <p className="text-muted-foreground text-[11px] font-bold tracking-wide">PAY RENT</p>
           <p className="mt-1 text-[28px] font-bold">{formatCurrency(amountDue)}</p>
           <p className="text-muted-foreground mt-1 text-xs">
-            {arrears && arrears.stage !== 'resolved' ? 'Outstanding amount due' : `Suggested payment — one ${cycle} at the current rent`}
+            {arrears && arrears.stage !== 'resolved'
+              ? 'Counted from the paid-to date and the rent on the lease. The ledger does not post this figure.'
+              : `Suggested payment — one ${cycle} at the current rent`}
           </p>
           {reference ? <p className="text-muted-foreground mt-1 text-xs">Reference: {reference}</p> : null}
         </section>
@@ -84,6 +86,8 @@ export function PayRentCard() {
           <p className="text-muted-foreground mt-1 text-xs">No active lease.</p>
         </section>
       )}
+
+      {children}
 
       {lease ? (
         <section className="space-y-3 rounded-[18px] bg-card p-4">

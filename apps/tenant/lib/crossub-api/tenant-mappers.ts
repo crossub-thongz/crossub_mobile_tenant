@@ -75,6 +75,7 @@ export interface TenantDocumentView {
   category: string;
   uploadedAt: string;
   url?: string;
+  propertyAddress?: string;
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -168,10 +169,15 @@ function toLeaseViewStatus(status: TenantTenancy['status']): LeaseSummary['statu
  * the tenant has no tenancy so the Lease/Property screens render their empty state.
  * `documents` is left empty — the tenancy DTO carries no lease attachments yet.
  */
-export function toLeaseSummary(tenancies: TenantTenancy[]): LeaseSummary | null {
+export function toLeaseSummary(
+  tenancies: TenantTenancy[],
+  selectedId?: string | null,
+): LeaseSummary | null {
   if (!tenancies.length) return null;
   const lease =
-    tenancies.find((t) => t.status === LEASE_STATUS.ACTIVE) ?? tenancies[0];
+    (selectedId ? tenancies.find((t) => t.id === selectedId) : undefined) ??
+    tenancies.find((t) => t.status === LEASE_STATUS.ACTIVE) ??
+    tenancies[0];
   const term = `${asString(lease.leaseTerm) ?? ''} ${
     asString(lease.contractType) ?? ''
   }`.toLowerCase();
@@ -493,6 +499,7 @@ export function toMessageThreads(threads: TenantMessageThread[]): {
 function inspectionListType(type: TenantInspection['type']): InspectionListType {
   if (type === INSPECTION_TYPE.INGOING) return 'ingoing';
   if (type === INSPECTION_TYPE.OUTGOING) return 'outgoing';
+  if (type === INSPECTION_TYPE.OPEN) return 'open';
   return 'routine';
 }
 
@@ -532,10 +539,12 @@ export function toTenantInspections(
     return {
       id: i.id,
       type: inspectionListType(i.type),
+      propertyId: asString(i.propertyId) ?? undefined,
       propertyAddress: mapPropertyAddress(i.propertyAddress),
       status: inspectionStatusLabel(i.status),
       scheduledAt,
       href: reportUrl ?? '/inspections',
+      reportUrl: reportUrl ?? undefined,
     };
   });
 }
@@ -547,10 +556,12 @@ export function toRoutineInspectionSummaries(
   return items.map((r) => ({
     id: r.id,
     type: 'routine' as const,
+    propertyId: asString(r.propertyId) ?? undefined,
     propertyAddress: mapPropertyAddress(r.propertyAddress),
     status: routineInspectionStatusLabel(r.status),
     scheduledAt: asString(r.scheduledAt) ?? undefined,
     href: routineInspection(r.id),
+    reportUrl: asString(r.reportUrl) ?? undefined,
   }));
 }
 
@@ -587,6 +598,7 @@ export function toTenantDocuments(
     category: documentCategoryLabel(d.category),
     uploadedAt: asString(d.uploadedAt) ?? '',
     url: asString(d.url) ?? undefined,
+    propertyAddress: asString(d.propertyAddress) ?? undefined,
   }));
 }
 
