@@ -97,7 +97,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-background px-6 py-8 text-foreground">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-2">
-        <Image src="/crossub-logo.png" alt="" width={88} height={88} priority className="mb-2 size-[88px] rounded-[22px]" />
+        <Image src="/crossub-mark.png" alt="" width={128} height={128} priority className="mb-2 size-32 rounded-[32px]" />
         <h1 className="text-center text-[28px] font-extrabold tracking-tight">Your rental home, made simple.</h1>
         <p className="text-muted-foreground mb-2 text-center text-[13px] leading-5">
           Sign in with the account from your tenancy invitation.
