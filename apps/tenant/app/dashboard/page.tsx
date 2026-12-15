@@ -94,15 +94,14 @@ export default function DashboardPage() {
       : []),
   ];
 
-  const slides: { id: string; title: string; meta: string; value: string; action: string; href: string }[] = [];
+  const slides: { id: string; title: string; meta: string; value: string; action?: string; href?: string }[] = [];
   if (arrears && arrears.stage !== 'resolved') {
     slides.push({
       id: 'arrears',
       title: 'Rent past the paid-to date',
       meta: `Due on ${formatDate(arrears.dueDate)}`,
       value: formatCurrency(arrears.outstandingAmount),
-      action: 'Pay now',
-      href: ROUTES.ACCOUNTING,
+      ...(data.showsLedger ? { action: 'Pay now', href: ROUTES.ACCOUNTING } : {}),
     });
   }
   if (vacatingCase && vacatingCase.status === 'open') {
@@ -121,8 +120,7 @@ export default function DashboardPage() {
       title: 'Next rent payment',
       meta: paymentCycleTitle(cycle),
       value: formatCurrency(rentAmount),
-      action: 'Pay now',
-      href: data.showsLedger ? ROUTES.ACCOUNTING : '/accounting/rent-details',
+      ...(data.showsLedger ? { action: 'Pay now', href: ROUTES.ACCOUNTING } : {}),
     });
   }
   if (routineNeedsAction && urgentRoutine) {
@@ -243,18 +241,30 @@ export default function DashboardPage() {
           <>
             <h2 className="pt-1 text-lg font-bold">Needs Your Attention</h2>
             <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-              {slides.map((slide) => (
-                <Link key={slide.id} href={slide.href} className="flex w-[280px] shrink-0 flex-col gap-3 rounded-[22px] bg-destructive p-4 text-white">
-                  <span className="text-base font-bold">{slide.title}</span>
-                  <span className="flex items-end gap-2">
-                    <span className="min-w-0 flex-1">
-                      {slide.meta ? <span className="block text-xs text-[#ffe4e4]">{slide.meta}</span> : null}
-                      <span className="block text-[22px] leading-tight font-extrabold">{slide.value}</span>
+              {slides.map((slide) => {
+                const body = (
+                  <>
+                    <span className="text-base font-bold">{slide.title}</span>
+                    <span className="flex items-end gap-2">
+                      <span className="min-w-0 flex-1">
+                        {slide.meta ? <span className="block text-xs text-[#ffe4e4]">{slide.meta}</span> : null}
+                        <span className="block text-[22px] leading-tight font-extrabold">{slide.value}</span>
+                      </span>
+                      {slide.action ? <span className="rounded-2xl bg-white px-2.5 py-1.5 text-xs font-bold text-primary">{slide.action}</span> : null}
                     </span>
-                    <span className="rounded-2xl bg-white px-2.5 py-1.5 text-xs font-bold text-primary">{slide.action}</span>
-                  </span>
-                </Link>
-              ))}
+                  </>
+                );
+                const className = 'flex w-[280px] shrink-0 flex-col gap-3 rounded-[22px] bg-destructive p-4 text-white';
+                return slide.href ? (
+                  <Link key={slide.id} href={slide.href} className={className}>
+                    {body}
+                  </Link>
+                ) : (
+                  <div key={slide.id} className={className}>
+                    {body}
+                  </div>
+                );
+              })}
             </div>
           </>
         ) : null}

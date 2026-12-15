@@ -1,21 +1,23 @@
 'use client';
 
+import { Bell, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
 import { TenantShell } from '@/components/layout/tenant-shell';
+import { useAuth } from '@/components/providers/auth-provider';
 import { useTenantData } from '@/components/providers/tenant-data-provider';
-import { ROUTES, repairDetail, rentReviewDetail } from '@/constants/routes';
+import { ROUTES, SIGNED_IN_MENU, repairDetail, rentReviewDetail } from '@/constants/routes';
 import { formatDate } from '@/lib/utils';
 import { isActiveMaintenanceRequest } from '@/lib/maintenance-request-filters';
 import { belongsToLease } from '@/lib/tenant-selection';
 
-type ActivityFilter = 'All' | 'Upcoming' | 'Completed';
+type ActivityFilter = 'All' | 'Open' | 'Completed';
 type CaseKind = 'Action required' | 'In progress' | 'Completed';
 
 const FILTERS: { id: ActivityFilter; label: string }[] = [
   { id: 'All', label: 'All' },
-  { id: 'Upcoming', label: 'Upcoming' },
+  { id: 'Open', label: 'Open' },
   { id: 'Completed', label: 'Completed' },
 ];
 
@@ -34,8 +36,11 @@ function closedInspection(status: string): boolean {
 }
 
 export default function ActivityPage() {
-  const { lease, inspections, maintenance, rentReviews, vacatingCase, onboardingSteps, leasingOnboarding, loading } = useTenantData();
+  const { logout } = useAuth();
+  const { lease, inspections, maintenance, rentReviews, vacatingCase, onboardingSteps, leasingOnboarding, loading, notifications } = useTenantData();
   const [filter, setFilter] = useState<ActivityFilter>('All');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const unreadNotices = notifications.filter((item) => !item.read).length;
   const items: ActivityItem[] = [];
 
   for (const inspection of inspections.filter((item) => belongsToLease(item, lease))) {
@@ -105,7 +110,16 @@ export default function ActivityPage() {
   return (
     <TenantShell>
       <div className="space-y-3">
-        <h1 className="text-2xl font-bold">Activity</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="min-w-0 flex-1 text-2xl font-bold">Activity</h1>
+          <Link href={ROUTES.NOTIFICATIONS} aria-label="Notifications" className="relative flex size-9 items-center justify-center rounded-full border border-border">
+            <Bell className="size-[18px]" />
+            {unreadNotices ? <span className="bg-destructive absolute top-1.5 right-2 size-2 rounded-full" /> : null}
+          </Link>
+          <button type="button" aria-label="Menu" onClick={() => setMenuOpen(true)} className="flex size-9 items-center justify-center rounded-full">
+            <Menu className="size-5" />
+          </button>
+        </div>
         <div className="flex flex-wrap gap-2">
           {FILTERS.map((item) => (
             <button
@@ -131,7 +145,7 @@ export default function ActivityPage() {
             <p className="text-muted-foreground px-4 py-6 text-center text-sm">Loading your tenancy…</p>
           ) : visible.length === 0 ? (
             <p className="text-muted-foreground px-4 py-6 text-center text-sm">
-              Nothing in {filter.toLowerCase()} for this tenancy.
+              {filter === 'Open' ? 'Nothing open for this tenancy.' : `Nothing in ${filter.toLowerCase()} for this tenancy.`}
             </p>
           ) : (
             visible.map((item) => (
@@ -144,6 +158,33 @@ export default function ActivityPage() {
           )}
         </section>
       </div>
+      {menuOpen ? (
+        <div className="fixed inset-0 z-[60]">
+          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/30" onClick={() => setMenuOpen(false)} />
+          <div className="absolute top-0 right-0 flex h-full w-[min(100%,20rem)] flex-col bg-card">
+            <div className="flex items-center justify-between px-4 py-3">
+              <p className="text-muted-foreground text-xs font-medium uppercase">Menu</p>
+              <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {SIGNED_IN_MENU.map((item) => (
+                <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="block px-4 py-3 text-sm">
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="text-destructive px-4 py-4 text-left text-sm font-semibold"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      ) : null}
     </TenantShell>
   );
 }

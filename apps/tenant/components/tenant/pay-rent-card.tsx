@@ -22,7 +22,7 @@ type MethodId = (typeof METHODS)[number]['id'];
 const PROOF_MAX_BYTES = 4 * 1024 * 1024;
 
 export function PayRentCard({ children }: { children?: ReactNode }) {
-  const { lease, arrears, outstandingBalance, refresh } = useTenantData();
+  const { lease, arrears, outstandingBalance, refresh, showsLedger } = useTenantData();
   const [method, setMethod] = useState<MethodId | null>(null);
   const [proof, setProof] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +31,9 @@ export function PayRentCard({ children }: { children?: ReactNode }) {
 
   const amountDue = computeRentAmountDue(lease, arrears, outstandingBalance);
   const reference = lease?.paymentReference?.trim() || '';
-  const cycle = lease ? paymentCycleUnitLabel(resolveLeaseRentCycle(lease)) : '';
+  const cycle = lease ? resolveLeaseRentCycle(lease) : 'weekly';
+  const cycleUnit = paymentCycleUnitLabel(cycle);
+  const cycleTitle = cycle === 'monthly' ? 'Monthly' : cycle === 'fortnightly' ? 'Fortnightly' : 'Weekly';
 
   const sendProof = async () => {
     if (busy) return;
@@ -71,25 +73,31 @@ export function PayRentCard({ children }: { children?: ReactNode }) {
     <div className="space-y-3">
       {amountDue != null && lease ? (
         <section className="rounded-[18px] bg-card p-4">
-          <p className="text-muted-foreground text-[11px] font-bold tracking-wide">PAY RENT</p>
+          <p className="text-muted-foreground text-[11px] font-bold tracking-wide">{showsLedger ? 'PAY RENT' : 'RENT'}</p>
           <p className="mt-1 text-[28px] font-bold">{formatCurrency(amountDue)}</p>
-          <p className="text-muted-foreground mt-1 text-xs">
-            {arrears && arrears.stage !== 'resolved'
-              ? 'Counted from the paid-to date and the rent on the lease. The ledger does not post this figure.'
-              : `Suggested payment — one ${cycle} at the current rent`}
-          </p>
-          {reference ? <p className="text-muted-foreground mt-1 text-xs">Reference: {reference}</p> : null}
+          {showsLedger ? (
+            <>
+              <p className="text-muted-foreground mt-1 text-xs">
+                {arrears && arrears.stage !== 'resolved'
+                  ? 'Counted from the paid-to date and the rent on the lease. The ledger does not post this figure.'
+                  : `Suggested payment — one ${cycleUnit} at the current rent`}
+              </p>
+              {reference ? <p className="text-muted-foreground mt-1 text-xs">Reference: {reference}</p> : null}
+            </>
+          ) : (
+            <p className="text-muted-foreground mt-1 text-xs">{cycleTitle}</p>
+          )}
         </section>
       ) : (
         <section className="rounded-[18px] bg-card p-4">
-          <p className="font-bold">Pay rent</p>
+          <p className="font-bold">{showsLedger ? 'Pay rent' : 'Rent'}</p>
           <p className="text-muted-foreground mt-1 text-xs">No active lease.</p>
         </section>
       )}
 
       {children}
 
-      {lease ? (
+      {showsLedger && lease ? (
         <section className="space-y-3 rounded-[18px] bg-card p-4">
           <p className="text-muted-foreground text-[11px] font-bold tracking-wide">I&apos;VE PAID</p>
           <p className="font-bold">Tell accounting which payment you made</p>
@@ -141,13 +149,17 @@ export function PayRentCard({ children }: { children?: ReactNode }) {
         </section>
       ) : null}
 
-      <h2 className="pt-1 text-lg font-bold">Payment instructions</h2>
-      <section className="rounded-[18px] bg-card p-4">
-        <p className="font-bold">Bank transfer</p>
-        <p className="text-muted-foreground mt-1 text-xs">Use the account on your rent invoice. Quote this reference on the transfer.</p>
-        <p className="text-muted-foreground mt-3 text-xs">Reference</p>
-        <p className="font-bold">{reference}</p>
-      </section>
+      {showsLedger ? (
+        <>
+          <h2 className="pt-1 text-lg font-bold">Payment instructions</h2>
+          <section className="rounded-[18px] bg-card p-4">
+            <p className="font-bold">Bank transfer</p>
+            <p className="text-muted-foreground mt-1 text-xs">Use the account on your rent invoice. Quote this reference on the transfer.</p>
+            <p className="text-muted-foreground mt-3 text-xs">Reference</p>
+            <p className="font-bold">{reference}</p>
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }
