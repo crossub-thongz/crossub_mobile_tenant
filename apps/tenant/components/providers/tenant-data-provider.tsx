@@ -11,6 +11,7 @@ import {
 } from 'react';
 
 import { useAuth } from '@/components/providers/auth-provider';
+import { needsSystemAccessAgreement } from '@/lib/tenant-post-auth';
 import {
   createTenantMessageThread,
   fetchLedger,
@@ -384,7 +385,7 @@ function isUnauthorizedRejection(reason: unknown): boolean {
 }
 
 export function TenantDataProvider({ children }: { children: React.ReactNode }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [apiConnected, setApiConnected] = useState(false);
@@ -627,6 +628,14 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
       return;
     }
 
+    // The agreement guard rejects every tenancy read until it is accepted. Doing
+    // those reads on the way to the agreement screen latches "could not load your
+    // tenancy", and auth status never leaves "signed in", so the home never asks
+    // again. Wait until acceptance; this callback then changes and the load runs.
+    if (needsSystemAccessAgreement(user ?? {})) {
+      return;
+    }
+
     let loaded: LoadedTenantState | undefined;
     if (showBlockingLoad) {
       setLoading(true);
@@ -858,7 +867,14 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
     if (showBlockingLoad) {
       setLoading(false);
     }
-  }, [status, setters, loadLeasingOnboarding, persistMaintenance]);
+  }, [
+    status,
+    user?.systemAccessAccepted,
+    user?.systemAccessAgreementRequired,
+    setters,
+    loadLeasingOnboarding,
+    persistMaintenance,
+  ]);
 
   useEffect(() => {
     void refresh();
