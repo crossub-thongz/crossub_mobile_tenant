@@ -82,7 +82,10 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401) {
-          loginForm.setError('password', { message: 'Invalid password' });
+          loginForm.setError('password', {
+            message:
+              'That email and password did not match. If you have not set a password yet, use Forgot password to get a new invitation link.',
+          });
           return;
         }
         toast.error(`Sign in failed (${err.status}). Is crossub_web API running?`);

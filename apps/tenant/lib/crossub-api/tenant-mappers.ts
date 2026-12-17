@@ -222,6 +222,15 @@ export function toLeaseSummary(
     paymentReference:
       asString((lease as { paymentReference?: string | null }).paymentReference) ??
       undefined,
+    rentAccountName:
+      asString((lease as { rentAccountName?: string | null }).rentAccountName) ??
+      undefined,
+    rentAccountBsb:
+      asString((lease as { rentAccountBsb?: string | null }).rentAccountBsb) ??
+      undefined,
+    rentAccountNumber:
+      asString((lease as { rentAccountNumber?: string | null }).rentAccountNumber) ??
+      undefined,
   };
 }
 

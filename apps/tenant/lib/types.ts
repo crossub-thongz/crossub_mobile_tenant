@@ -215,6 +215,10 @@ export interface LeaseSummary {
   rentPaidTo?: string;
   /** Rent payment reference for bank transfers. */
   paymentReference?: string;
+  /** Agency trust account the tenant pays into. Absent when the agency has not provided one. */
+  rentAccountName?: string;
+  rentAccountBsb?: string;
+  rentAccountNumber?: string;
 }
 
 export interface ReportSection {

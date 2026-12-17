@@ -7,24 +7,23 @@ import { ROUTES } from '@/constants/routes';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
 export default function LedgerPage() {
-  const { lease, ledger, showsLedger, arrears, loading } = useTenantData();
+  const { lease, ledger, showsLedger, loading } = useTenantData();
   if (loading) {
     return (
-      <TenantShell title="Rent ledger" backHref={ROUTES.ACCOUNTING}>
+      <TenantShell title="Rent history" backHref={ROUTES.ACCOUNTING}>
         <p className="text-muted-foreground text-sm">Loading your tenancy…</p>
       </TenantShell>
     );
   }
   if (!showsLedger) {
     return (
-      <TenantShell title="Rent ledger" backHref={ROUTES.ACCOUNTING}>
+      <TenantShell title="Rent history" backHref={ROUTES.ACCOUNTING}>
         <p className="rounded-2xl bg-secondary px-3 py-2 text-sm">No ledger on this account.</p>
       </TenantShell>
     );
   }
 
-  const rows = ledger.filter((item) => !lease?.propertyId || !item.propertyId || item.propertyId === lease.propertyId);
-  const paidUp = !arrears || arrears.stage === 'resolved' || arrears.outstandingAmount <= 0;
+  const rows = ledger.filter((item) => item.type === 'RENT' && (!lease?.propertyId || !item.propertyId || item.propertyId === lease.propertyId));
 
   function download() {
     const lines = [
@@ -48,11 +47,9 @@ export default function LedgerPage() {
   }
 
   return (
-    <TenantShell title="Rent ledger" backHref={ROUTES.ACCOUNTING}>
+    <TenantShell title="Rent history" backHref={ROUTES.ACCOUNTING}>
       <div className="space-y-3">
-        <p className={paidUp ? 'text-sm font-bold text-primary' : 'text-sm font-bold text-[#c47b12]'}>
-          {paidUp ? 'Paid up' : 'Amount due'}
-        </p>
+        <h2 className="text-[17px] font-semibold">Receipts</h2>
         {lease ? <p className="text-muted-foreground text-sm">{lease.propertyAddress}</p> : null}
         <div className="grid grid-cols-2 gap-2">
           <section className="rounded-[18px] bg-card p-3">
@@ -67,8 +64,7 @@ export default function LedgerPage() {
         <section className="rounded-[18px] bg-card p-4">
           {rows.length === 0 ? (
             <div>
-              <p className="text-sm font-bold">No payment history yet</p>
-              <p className="text-muted-foreground mt-1 text-xs">Your rent receipts and transaction logs will appear here once recorded.</p>
+              <p className="text-sm font-bold">No receipts yet</p>
             </div>
           ) : null}
           {rows.map((item) => (
@@ -84,7 +80,7 @@ export default function LedgerPage() {
         <Button variant="outline" className="w-full" disabled={rows.length === 0} onClick={download}>
           Download
         </Button>
-        {rows.length === 0 ? <p className="text-muted-foreground text-center text-xs">Available after your first payment</p> : null}
+        <p className="text-muted-foreground text-center text-xs">Only rent recorded in the trust ledger appears here.</p>
       </div>
     </TenantShell>
   );

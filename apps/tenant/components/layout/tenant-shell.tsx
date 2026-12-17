@@ -115,6 +115,11 @@ export function TenantShell({
   }, [pathname]);
 
   useEffect(() => {
+    if (applicantMode || status !== 'guest') return;
+    window.location.replace(ROUTES.LOGIN);
+  }, [applicantMode, status]);
+
+  useEffect(() => {
     const el = headerRef.current;
     if (!el) return;
     const updateHeight = () => setHeaderHeight(el.offsetHeight);
@@ -123,6 +128,14 @@ export function TenantShell({
     observer.observe(el);
     return () => observer.disconnect();
   }, [title, moreOpen, applicantMode, tabRoot]);
+
+  if (!applicantMode && status !== 'authed') {
+    return (
+      <div className="mx-auto flex min-h-screen max-w-lg items-center justify-center bg-background px-6">
+        <p className="text-muted-foreground text-sm">Checking your sign-in…</p>
+      </div>
+    );
+  }
 
   const safeBottom = 'env(safe-area-inset-bottom, 0px)';
   const navOffset = `calc(${BOTTOM_NAV_HEIGHT} + ${safeBottom})`;

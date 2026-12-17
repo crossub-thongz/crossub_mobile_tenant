@@ -31,9 +31,22 @@ export function belongsToLease(
   return Boolean(left) && Boolean(right) && left === right;
 }
 
-/** Who accounts for rent. The agency sets this. Missing means the CROSSUB trust ledger. */
+/** Trust ledger, contract-only payments, or not yet confirmed by the tenancy. */
+export type RentPaymentsMode = 'trust' | 'contract' | 'unknown';
+
+/**
+ * The agency uses CROSSUB accounting only when the tenancy says so.
+ * A missing value is unknown: the page waits rather than assuming a ledger.
+ */
+export function rentPaymentsMode(accounting: string | null | undefined): RentPaymentsMode {
+  if (accounting === 'crossub_trust' || accounting === 'self_managed') return 'trust';
+  if (accounting === 'agent_trust') return 'contract';
+  return 'unknown';
+}
+
+/** Who accounts for rent. The agency sets this. Unknown is not a ledger. */
 export function showsRentLedger(accounting: string | null | undefined): boolean {
-  return accounting !== 'agent_trust';
+  return rentPaymentsMode(accounting) === 'trust';
 }
 
 export function tenancyAccounting(tenancy: object): string | null {

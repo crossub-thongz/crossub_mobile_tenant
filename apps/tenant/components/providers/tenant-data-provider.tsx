@@ -106,7 +106,7 @@ import { loadInitialState, type LoadedTenantState } from '@/lib/tenant-data-stat
 import {
   belongsToLease,
   readSelectedTenancyId,
-  showsRentLedger,
+  rentPaymentsMode,
   tenancyAccounting,
   writeSelectedTenancyId,
 } from '@/lib/tenant-selection';
@@ -209,6 +209,7 @@ interface TenantDataContextValue {
   tenancies: TenantTenancy[];
   ledger: TenantLedgerEntry[];
   ledgerConnected: boolean;
+  paymentsMode: 'trust' | 'contract' | 'unknown';
   showsLedger: boolean;
   selectTenancy: (id: string) => void;
   ingoingReport: IngoingReport | null;
@@ -1902,10 +1903,10 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
 
   const vacatingCase = useMemo(() => selectedVacating, [selectedVacating]);
 
-  const showsLedger =
-    Boolean(lease) &&
-    ledgerConnected &&
-    showsRentLedger(tenancyAccounting(tenancies.find((item) => item.id === lease?.id) ?? {}));
+  const paymentsMode = rentPaymentsMode(
+    tenancyAccounting(tenancies.find((item) => item.id === lease?.id) ?? {}),
+  );
+  const showsLedger = Boolean(lease) && paymentsMode === 'trust' && ledgerConnected;
 
   const liveFinalStatement = useMemo(() => {
     if (!showsLedger || !vacatingCase) return null;
@@ -1981,6 +1982,7 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
       tenancies,
       ledger,
       ledgerConnected,
+      paymentsMode,
       showsLedger,
       selectTenancy: (id: string) => {
         writeSelectedTenancyId(id);
@@ -2062,6 +2064,8 @@ export function TenantDataProvider({ children }: { children: React.ReactNode }) 
       tenancies,
       ledger,
       ledgerConnected,
+      paymentsMode,
+      showsLedger,
       ingoing,
       outgoing,
       maintenance,

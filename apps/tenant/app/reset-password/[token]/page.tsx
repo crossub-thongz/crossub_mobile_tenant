@@ -39,8 +39,8 @@ const RESET_LINK_COPY: Record<ResetLinkProblem, { title: string; body: string }>
     body: 'The password was already reset with this link. Sign in with that password, or request a new link.',
   },
   expired: {
-    title: 'This reset link has expired',
-    body: 'Request a new reset link to choose a password.',
+    title: 'This link has expired',
+    body: 'It cannot be used again. Request a new link. A first-time invitation lasts 72 hours, and a password reset lasts 24 hours. The account stays inactive until a first-time password is set.',
   },
   invalid: {
     title: 'This reset link is invalid',

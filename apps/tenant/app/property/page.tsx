@@ -7,7 +7,7 @@ import { TenantShell } from '@/components/layout/tenant-shell';
 import { useTenantData } from '@/components/providers/tenant-data-provider';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes';
-import { resolvePropertyAddress } from '@/lib/format-address';
+import { addressLines } from '@/lib/address-lines';
 import { isCurrentTenancy } from '@/lib/tenant-selection';
 import { formatCurrency } from '@/lib/utils';
 
@@ -16,7 +16,7 @@ export default function PropertyPage() {
   const { tenancies, lease, selectTenancy, loading } = useTenantData();
   const active = tenancies.filter((item) => isCurrentTenancy(item.status));
   const previous = tenancies.filter((item) => !isCurrentTenancy(item.status));
-  const showing = lease?.id ?? tenancies[0]?.id;
+  const showing = active.find((item) => item.id === lease?.id)?.id;
 
   function choose(id: string) {
     selectTenancy(id);
@@ -30,16 +30,22 @@ export default function PropertyPage() {
         {tenancies.length === 0 && !loading ? (
           <p className="rounded-2xl bg-secondary px-3 py-2 text-sm">No properties are on this account.</p>
         ) : null}
-        {active.length > 0 ? <p className="text-muted-foreground text-[11px] font-bold tracking-wide">Current</p> : null}
+        {active.length > 0 ? <p className="text-muted-foreground text-[11px] font-bold tracking-wide">Current properties</p> : null}
         {active.map((item) => (
           <PropertyCard key={item.id} item={item} selected={showing === item.id} onPress={() => choose(item.id)} />
         ))}
-        {previous.length > 0 ? <p className="text-muted-foreground text-[11px] font-bold tracking-wide">Previous</p> : null}
-        {previous.map((item) => (
-          <PropertyCard key={item.id} item={item} selected={showing === item.id} previous onPress={() => choose(item.id)} />
-        ))}
+        {previous.length > 0 ? (
+          <details className="rounded-[18px] bg-card px-4">
+            <summary className="cursor-pointer py-4 text-sm font-semibold">Previous properties ({previous.length})</summary>
+            <div className="space-y-3 pb-4">
+              {previous.map((item) => (
+                <PropertyCard key={item.id} item={item} previous href={`/property/history/${item.id}`} />
+              ))}
+            </div>
+          </details>
+        ) : null}
         {active.length === 0 && tenancies.length > 0 ? (
-          <p className="rounded-2xl bg-secondary px-3 py-2 text-sm">This tenancy has ended.</p>
+          <p className="rounded-2xl bg-secondary px-3 py-2 text-sm">No current tenancy is on this account. Previous tenancies are read only.</p>
         ) : null}
         <p className="text-muted-foreground text-center text-sm">Missing a tenancy?</p>
         <Button asChild variant="outline" className="w-full">
@@ -57,25 +63,36 @@ function PropertyCard({
   selected,
   previous,
   onPress,
+  href,
 }: {
   item: { id: string; propertyAddress?: string | null; propertySuburb?: string | null; weeklyRent?: number | null; status: string };
-  selected: boolean;
+  selected?: boolean;
   previous?: boolean;
-  onPress: () => void;
+  onPress?: () => void;
+  href?: string;
 }) {
-  const address =
-    resolvePropertyAddress(item.propertyAddress ?? null, { suburb: item.propertySuburb ?? null }) || 'Your property';
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      className={`w-full rounded-[18px] bg-card p-4 text-left ${selected ? 'ring-2 ring-primary' : ''}`}
-    >
-      <p className="text-sm font-bold">{address}</p>
+  const lines = addressLines(item.propertyAddress, item.propertySuburb);
+  const body = (
+    <>
+      <p className="text-sm font-bold">{lines.street}</p>
+      {lines.locality ? <p className="text-muted-foreground mt-1 text-xs">{lines.locality}</p> : null}
       <p className="text-muted-foreground mt-1 text-xs">
-        {previous ? 'Previous' : 'Current'}
-        {item.weeklyRent ? ` · ${formatCurrency(item.weeklyRent)} / week` : ''}
+        {previous ? 'Ended' : selected ? 'Selected' : 'Current'}
+        {!previous && item.weeklyRent ? ` · ${formatCurrency(item.weeklyRent)} / week` : ''}
       </p>
+    </>
+  );
+  const className = `block w-full rounded-[18px] bg-card p-4 text-left ${selected ? 'ring-2 ring-primary' : ''}`;
+  if (href) {
+    return (
+      <Link href={href} className={className}>
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" onClick={onPress} className={className}>
+      {body}
     </button>
   );
 }

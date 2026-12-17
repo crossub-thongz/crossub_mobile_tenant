@@ -2,7 +2,6 @@
 
 import {
   Bell,
-  Building2,
   ClipboardList,
   KeyRound,
   Menu,
@@ -14,6 +13,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { TenantShell } from '@/components/layout/tenant-shell';
+import { PropertySwitchBar } from '@/components/tenant/property-switch-bar';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useTenantData } from '@/components/providers/tenant-data-provider';
 import { ROUTES, SIGNED_IN_MENU, repairDetail, rentReviewDetail, routineInspection } from '@/constants/routes';
@@ -57,10 +57,8 @@ export default function DashboardPage() {
     vacatingCase,
     arrears,
     notifications,
-    tenancies,
     leasingOnboarding,
   } = data;
-  const canSwitchProperty = tenancies.filter((item) => ['ACTIVE', 'SIGNED', 'PARTIALLY_SIGNED', 'SENT'].includes(item.status)).length > 1;
 
   const propertyRepairs = maintenance.filter((item) => belongsToLease(item, lease));
   const propertyInspections = inspections.filter((item) => belongsToLease(item, lease));
@@ -204,23 +202,10 @@ export default function DashboardPage() {
           </div>
           {loading ? (
             <p className="text-muted-foreground text-sm">Loading your tenancy…</p>
-          ) : canSwitchProperty || !lease ? (
-            <Link href={canSwitchProperty ? ROUTES.PROPERTY : ROUTES.PROPERTIES} className="flex items-center gap-2.5 rounded-2xl bg-secondary p-3">
-              <Building2 className="size-4 shrink-0 text-primary" />
-              <span className="min-w-0 flex-1">
-                <span className="text-muted-foreground block text-[11px]">{canSwitchProperty ? 'Switch property' : 'Current address'}</span>
-                <span className="block truncate text-sm font-bold">{lease ? lease.propertyAddress : 'No property linked'}</span>
-              </span>
-              {canSwitchProperty ? <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-white">Change</span> : null}
-            </Link>
+          ) : lease ? (
+            <PropertySwitchBar />
           ) : (
-            <div className="flex items-center gap-2.5 rounded-2xl bg-secondary p-3">
-              <Building2 className="size-4 shrink-0 text-primary" />
-              <span className="min-w-0 flex-1">
-                <span className="text-muted-foreground block text-[11px]">Current address</span>
-                <span className="block truncate text-sm font-bold">{lease.propertyAddress}</span>
-              </span>
-            </div>
+            <p className="text-muted-foreground text-sm">No property linked</p>
           )}
         </section>
 

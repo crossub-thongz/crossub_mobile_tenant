@@ -23,7 +23,7 @@ import { ROUTES } from '@/constants/routes';
 
 export function TenantMaintenanceNewJobForm() {
   const router = useRouter();
-  const { addRepair, lease, refresh } = useTenantData();
+  const { addRepair, lease, loading, refresh } = useTenantData();
 
   const [submitting, setSubmitting] = useState(false);
   const [propertyId, setPropertyId] = useState<string | undefined>(lease?.propertyId);
@@ -131,6 +131,18 @@ export function TenantMaintenanceNewJobForm() {
       setSubmitting(false);
     }
   };
+
+  if (loading) {
+    return <p className="text-muted-foreground text-sm">Loading your tenancy…</p>;
+  }
+
+  if (!lease?.propertyId) {
+    return (
+      <p className="text-sm">
+        A repair can be lodged only for an active tenancy. This account has no current property.
+      </p>
+    );
+  }
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
