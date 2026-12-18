@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2, ChevronDown, ChevronUp, Copy } from 'lucide-react';
+import { Bell, Building2, ChevronDown, ChevronUp, Copy } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -53,7 +53,7 @@ function dateError(value: string): string | null {
 }
 
 export function NonTrustPayments() {
-  const { lease, refresh } = useTenantData();
+  const { lease, refresh, notifications } = useTenantData();
   const [page, setPage] = useState<Page>('home');
   const [bankOpen, setBankOpen] = useState(true);
   const [records, setRecords] = useState<ProofRecord[]>([]);
@@ -187,7 +187,13 @@ export function NonTrustPayments() {
 
   return (
     <div className="space-y-3">
-      <h1 className="text-[28px] font-bold tracking-tight text-[#073f5d]">{title}</h1>
+      <div className="flex items-center gap-2">
+        <h1 className="min-w-0 flex-1 text-[27px] font-bold tracking-tight text-[#073F5D]">{title}</h1>
+        <Link href={ROUTES.NOTIFICATIONS} aria-label="Notifications" className="relative flex size-10 shrink-0 items-center justify-center rounded-[14px] border border-[#deebe7] bg-white text-[#073F5D]">
+          <Bell className="size-5" />
+          {notifications.some((item) => !item.read) ? <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-[#00ad81] ring-2 ring-white" /> : null}
+        </Link>
+      </div>
       <PropertySwitchBar />
       {page !== 'home' ? (
         <button type="button" className="text-sm font-semibold" onClick={() => setPage(page === 'detail' ? 'history' : 'home')}>

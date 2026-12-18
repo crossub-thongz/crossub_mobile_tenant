@@ -1,49 +1,135 @@
 'use client';
 
-import {
-  Bell,
-  ClipboardList,
-  KeyRound,
-  Menu,
-  Phone,
-  Wrench,
-  X,
-} from 'lucide-react';
+import { Bell, Calendar, ChevronRight, CreditCard, Folder, Home, KeyRound, LogOut, MessageCircle, Wrench, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
 
 import { TenantShell } from '@/components/layout/tenant-shell';
 import { PropertySwitchBar } from '@/components/tenant/property-switch-bar';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useTenantData } from '@/components/providers/tenant-data-provider';
-import { ROUTES, SIGNED_IN_MENU, repairDetail, rentReviewDetail, routineInspection } from '@/constants/routes';
+import { ROUTES, repairDetail, rentReviewDetail, routineInspection } from '@/constants/routes';
 import { hrefWithFrom } from '@/lib/back-navigation';
 import { findPendingRentReview } from '@/lib/rent-review';
 import { isActiveMaintenanceRequest } from '@/lib/maintenance-request-filters';
 import { findUrgentRoutineInspection, needsRoutineInspectionAction } from '@/lib/routine-inspection';
-import {
-  amountFromWeeklyRent,
-  paymentCycleTitle,
-  resolveLeaseRentCycle,
-} from '@/lib/rent-calculations';
 import { belongsToLease } from '@/lib/tenant-selection';
 import { displayName, formatCurrency, formatDate } from '@/lib/utils';
 
-const MENU = SIGNED_IN_MENU;
-
 const MOVE_IN = ['deposit', 'bond', 'lease_signing', 'key_pickup'] as const;
 
-function statusTone(status: string): 'progress' | 'done' | 'attention' {
+type HomeItem = {
+  id: string;
+  title: string;
+  detail: string;
+  href: string;
+  action: string;
+};
+
+function isFuture(value: string | null | undefined): boolean {
+  if (!value) return false;
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) && time > Date.now();
+}
+
+function closedInspection(status: string): boolean {
   const value = status.toLowerCase();
-  if (value.includes('complete') || value.includes('approved')) return 'done';
-  if (value.includes('action') || value.includes('required')) return 'attention';
-  return 'progress';
+  return value.includes('complete') || value.includes('cancel') || value.includes('publish');
+}
+
+function inspectionTitle(type: string): string {
+  if (type === 'routine') return 'Routine inspection';
+  if (type === 'ingoing') return 'Ingoing inspection';
+  if (type === 'open') return 'Open inspection';
+  return 'Outgoing inspection';
+}
+
+function SectionHeading({ title, href }: { title: string; href?: string }) {
+  return (
+    <div className="flex items-center justify-between px-0.5 pt-2">
+      <h2 className="text-[17px] font-bold text-[#073F5D]">{title}</h2>
+      {href ? (
+        <Link href={href} className="text-[13px] font-semibold text-[#00785c]">
+          View all
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+function iconFor(item: HomeItem): LucideIcon {
+  const title = item.title.toLowerCase();
+  if (item.id === 'arrears') return CreditCard;
+  if (item.id === 'onboarding' || title.includes('key')) return KeyRound;
+  if (title.includes('inspection')) return Home;
+  if (title.includes('review')) return Home;
+  if (title.includes('lease') || title.includes('vacat')) return LogOut;
+  return Wrench;
+}
+
+function actionLabel(detail: string, id: string): string {
+  const value = detail.toLowerCase();
+  if (value.includes('photo')) return 'Upload photo →';
+  if (value.includes('complete')) return 'Confirm the work →';
+  if (value.includes('time')) return 'Respond to the time →';
+  if (value.includes('responsib')) return 'Confirm responsibility →';
+  if (value.includes('self-inspection') || value.includes('begin')) return 'Begin inspection →';
+  if (id === 'onboarding' || value.includes('key') || value.includes('checklist')) return 'Open checklist →';
+  if (value.includes('proposed') || value.includes('review')) return 'Review notice →';
+  if (value.includes('vacat') || id === 'arrears') return id === 'arrears' ? 'View amount →' : 'View notice →';
+  return 'Open →';
+}
+
+function TaskRow({ item }: { item: HomeItem }) {
+  const Icon = iconFor(item);
+  return (
+    <Link href={hrefWithFrom(item.href, 'dashboard')} className="flex items-center gap-[11px] border-t border-[#e6eeeb] py-3.5 first:border-t-0">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#edf7f3] text-[#116750]">
+        <Icon className="size-[18px]" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] leading-snug font-bold text-[#073F5D]">{item.title}</span>
+        {item.detail ? <span className="mt-[3px] block text-[13px] text-[#607673]">{item.detail}</span> : null}
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-[#849b99]" />
+    </Link>
+  );
+}
+
+function AttentionCard({ item }: { item: HomeItem }) {
+  const Icon = iconFor(item);
+  const href = hrefWithFrom(item.href, 'dashboard');
+  return (
+    <section className="rounded-[20px] border border-[#f0dfb9] bg-[#fffdf7] px-[15px] py-3.5">
+      <Link href={href} className="flex items-center gap-[11px]">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#fff1d3] text-[#9c5a06]">
+          <Icon className="size-[18px]" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] leading-snug font-bold text-[#007e60]">{item.title}</span>
+          {item.detail ? <span className="mt-[3px] block text-[13px] text-[#607673]">{item.detail}</span> : null}
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-[#849b99]" />
+      </Link>
+      <Link href={href} className="mt-[11px] ml-[47px] block text-[13px] font-semibold text-[#00785c]">
+        {item.action}
+      </Link>
+    </section>
+  );
+}
+
+function TaskGroup({ items }: { items: HomeItem[] }) {
+  return (
+    <div className="overflow-hidden rounded-[20px] border border-[#dfebe7] bg-white px-[17px] shadow-[0_3px_9px_#164e3904]">
+      {items.map((item) => (
+        <TaskRow key={item.id} item={item} />
+      ))}
+    </div>
+  );
 }
 
 export default function DashboardPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const data = useTenantData();
-  const [menuOpen, setMenuOpen] = useState(false);
   const {
     lease,
     loading,
@@ -65,264 +151,203 @@ export default function DashboardPage() {
   const propertyRoutines = routineInspections.filter((item) => belongsToLease(item, lease));
   const propertyReviews = rentReviews.filter((item) => belongsToLease(item, lease));
   const openRepairs = propertyRepairs.filter(isActiveMaintenanceRequest);
-  const needsCompletion = openRepairs.find((item) => item.completionApprovalPending);
+  const needsCompletion = openRepairs.find((item) => item.completionApprovalPending || item.scheduleApprovalPending || item.responsibilityAckRequired);
   const pendingReview = findPendingRentReview(propertyReviews);
   const urgentRoutine = findUrgentRoutineInspection(propertyRoutines);
   const routineNeedsAction = urgentRoutine ? needsRoutineInspectionAction(urgentRoutine) : false;
-  const onboardingForLease = Boolean(
-    leasingOnboarding && belongsToLease(leasingOnboarding, lease),
-  );
-  const onboardingOpen = onboardingForLease && onboardingSteps.some(
-    (step) => MOVE_IN.includes(step.id as (typeof MOVE_IN)[number]) && step.status !== 'completed',
-  );
-  const keyStep = onboardingForLease
-    ? onboardingSteps.find((step) => step.id === 'key_pickup' && step.status !== 'completed')
-    : undefined;
+  const onboardingForLease = Boolean(leasingOnboarding && belongsToLease(leasingOnboarding, lease));
+  const onboardingOpen =
+    onboardingForLease &&
+    onboardingSteps.some((step) => MOVE_IN.includes(step.id as (typeof MOVE_IN)[number]) && step.status !== 'completed');
   const unreadNotices = notifications.some((item) => !item.read);
-  const cycle = lease ? resolveLeaseRentCycle(lease) : 'weekly';
-  const rentAmount = lease && lease.rentWeekly > 0 ? amountFromWeeklyRent(lease.rentWeekly, cycle) : 0;
   const name = user ? displayName(user) : '';
+  const requiredIds = new Set<string>();
 
-  const actions = [
-    { icon: Wrench, title: 'Report issue', subtitle: 'Submit maintenance request', href: '/repairs/new' },
-    { icon: Phone, title: 'Contact us', subtitle: 'Contact us tell us your request', href: `${ROUTES.MESSAGES_NEW}?subject=${encodeURIComponent('Contact us')}` },
-    { icon: ClipboardList, title: 'Inspections', subtitle: 'Manage your inspections', href: ROUTES.INSPECTIONS },
-    ...(keyStep
-      ? [{ icon: KeyRound, title: 'Key handover', subtitle: 'Submit key handover', href: keyStep.href || ROUTES.ONBOARDING }]
-      : []),
-  ];
-
-  const slides: { id: string; title: string; meta: string; value: string; action?: string; href?: string }[] = [];
-  if (arrears && arrears.stage !== 'resolved') {
-    slides.push({
+  const required: HomeItem[] = [];
+  if (arrears && arrears.stage !== 'resolved' && data.showsLedger) {
+    required.push({
       id: 'arrears',
       title: 'Rent past the paid-to date',
-      meta: `Due on ${formatDate(arrears.dueDate)}`,
-      value: formatCurrency(arrears.outstandingAmount),
-      ...(data.showsLedger ? { action: 'Pay now', href: ROUTES.ACCOUNTING } : {}),
-    });
-  }
-  if (vacatingCase && vacatingCase.status === 'open') {
-    slides.push({
-      id: 'vacating',
-      title: 'End of lease',
-      meta: 'Vacate',
-      value: vacatingCase.vacatingDate ? formatDate(vacatingCase.vacatingDate) : 'Date on the notice',
-      action: 'Renew now',
-      href: ROUTES.TERMINATION,
-    });
-  }
-  if ((!arrears || arrears.stage === 'resolved') && rentAmount > 0) {
-    slides.push({
-      id: 'rent',
-      title: 'Next rent payment',
-      meta: paymentCycleTitle(cycle),
-      value: formatCurrency(rentAmount),
-      ...(data.showsLedger ? { action: 'Pay now', href: ROUTES.ACCOUNTING } : {}),
+      detail: `Due on ${formatDate(arrears.dueDate)} · ${formatCurrency(arrears.outstandingAmount)}`,
+      href: ROUTES.ACCOUNTING,
+      action: 'View amount →',
     });
   }
   if (routineNeedsAction && urgentRoutine) {
-    slides.push({
-      id: 'routine',
+    requiredIds.add(urgentRoutine.id);
+    const routineDetail = urgentRoutine.flow === 'self' ? 'Begin your self-inspection' : urgentRoutine.scheduledAt ? formatDate(urgentRoutine.scheduledAt) : 'Open the visit';
+    required.push({
+      id: urgentRoutine.id,
       title: 'Routine inspection',
-      meta: '',
-      value: urgentRoutine.flow === 'self' ? 'Begin your self-inspection' : urgentRoutine.scheduledAt ? formatDate(urgentRoutine.scheduledAt) : 'Open the visit',
-      action: 'Open',
+      detail: routineDetail,
       href: routineInspection(urgentRoutine.id),
+      action: actionLabel(routineDetail, urgentRoutine.id),
     });
   }
   if (onboardingOpen) {
-    slides.push({
+    required.push({
       id: 'onboarding',
       title: 'Move-in checklist',
-      meta: '',
-      value: 'Deposit, bond, lease, and keys',
-      action: 'Open',
+      detail: 'Deposit, bond, lease, and keys',
       href: ROUTES.ONBOARDING,
+      action: 'Open checklist →',
     });
   }
   if (pendingReview) {
-    slides.push({
-      id: 'review',
+    required.push({
+      id: pendingReview.id,
       title: 'Rent review',
-      meta: '',
-      value: `Proposed ${formatCurrency(pendingReview.proposedRentWeekly)} / week`,
-      action: 'Open',
+      detail: `Proposed ${formatCurrency(pendingReview.proposedRentWeekly)} / week`,
       href: rentReviewDetail(pendingReview.id),
+      action: 'Review notice →',
+    });
+  }
+  if (vacatingCase && vacatingCase.status === 'open') {
+    required.push({
+      id: vacatingCase.id,
+      title: 'End of lease',
+      detail: vacatingCase.vacatingDate ? formatDate(vacatingCase.vacatingDate) : 'Date on the notice',
+      href: ROUTES.TERMINATION,
+      action: 'View notice →',
     });
   }
   if (needsCompletion) {
-    slides.push({
-      id: 'repair-done',
-      title: 'Repair finished',
-      meta: '',
-      value: 'Confirm the work is complete',
-      action: 'Open',
+    requiredIds.add(needsCompletion.id);
+    const repairDetailText = needsCompletion.completionApprovalPending ? 'Confirm the work is complete' : needsCompletion.scheduleApprovalPending ? 'Respond to the proposed time' : 'Confirm responsibility';
+    required.push({
+      id: needsCompletion.id,
+      title: needsCompletion.description || needsCompletion.category,
+      detail: repairDetailText,
       href: repairDetail(needsCompletion.id),
+      action: actionLabel(repairDetailText, needsCompletion.id),
     });
   }
 
-  const featuredInspection = propertyInspections.find((item) => {
-    const status = item.status.toLowerCase();
-    return !status.includes('complete') && !status.includes('cancel') && !status.includes('publish');
-  });
-  const progress = [
-    ...openRepairs.slice(0, 2).map((item) => ({
+  const upcoming = propertyInspections
+    .filter((item) => !closedInspection(item.status) && isFuture(item.scheduledAt) && !requiredIds.has(item.id))
+    .slice(0, 2)
+    .map((item) => ({
       id: item.id,
-      title: item.description || item.category,
-      subtitle: item.urgency === 'urgent' ? `Urgent · ${item.statusLabel}` : item.statusLabel,
-      href: repairDetail(item.id),
-    })),
-    ...(featuredInspection
-      ? [{
-          id: featuredInspection.id,
-          title: featuredInspection.type === 'routine' ? 'Routine inspection' : featuredInspection.type === 'ingoing' ? 'Ingoing inspection' : featuredInspection.type === 'open' ? 'Open inspection' : 'Outgoing inspection',
-          subtitle: [featuredInspection.status, featuredInspection.scheduledAt ? formatDate(featuredInspection.scheduledAt) : ''].filter(Boolean).join(' · '),
-          href: featuredInspection.href,
-        }]
-      : []),
+      title: inspectionTitle(item.type),
+      detail: item.scheduledAt ? formatDate(item.scheduledAt) : item.status,
+      href: item.href,
+      action: '',
+    }));
+  const upcomingIds = new Set(upcoming.map((item) => item.id));
+
+  const inProgress = [
+    ...openRepairs
+      .filter((item) => !requiredIds.has(item.id))
+      .map((item) => ({
+        id: item.id,
+        title: item.description || item.category,
+        detail: item.urgency === 'urgent' ? `Urgent · ${item.statusLabel}` : item.statusLabel,
+        href: repairDetail(item.id),
+        action: '',
+      })),
+    ...propertyInspections
+      .filter((item) => !closedInspection(item.status) && !requiredIds.has(item.id) && !upcomingIds.has(item.id))
+      .map((item) => ({
+        id: item.id,
+        title: inspectionTitle(item.type),
+        detail: [item.status, item.scheduledAt ? formatDate(item.scheduledAt) : ''].filter(Boolean).join(' · '),
+        href: item.href,
+        action: '',
+      })),
+  ].slice(0, 3);
+
+  const recent = [
+    ...propertyRepairs
+      .filter((item) => !isActiveMaintenanceRequest(item))
+      .map((item) => ({
+        id: item.id,
+        title: item.description || item.category,
+        detail: item.statusLabel,
+        href: repairDetail(item.id),
+        action: '',
+      })),
+    ...propertyInspections
+      .filter((item) => closedInspection(item.status))
+      .map((item) => ({
+        id: item.id,
+        title: inspectionTitle(item.type),
+        detail: item.status,
+        href: item.href,
+        action: '',
+      })),
+  ].slice(0, 2);
+
+  const caughtUp = !loading && required.length === 0 && upcoming.length === 0 && inProgress.length === 0;
+  const actions = [
+    { icon: Wrench, title: 'Report issue', href: '/repairs/new' },
+    { icon: MessageCircle, title: 'Message', href: ROUTES.MESSAGES_NEW },
+    { icon: Calendar, title: 'Inspections', href: `${ROUTES.ACTIVITY}?filter=All&category=Inspections` },
+    { icon: Folder, title: 'Documents', href: ROUTES.DOCUMENTS },
   ];
 
   return (
     <TenantShell>
       <div className="space-y-3">
-        <section className="space-y-3 rounded-3xl bg-card p-3.5">
-          <div className="flex items-center gap-2">
-            <span className="flex size-9 items-center justify-center rounded-full bg-[#12324a] text-white">
-              <span className="text-sm font-semibold">{name ? name.slice(0, 1) : 'T'}</span>
-            </span>
-            <p className="min-w-0 flex-1 truncate text-lg font-bold text-primary">{name ? `Hi ${name}` : 'Hi'}</p>
-            <Link href={ROUTES.NOTIFICATIONS} aria-label="Notifications" className="relative flex size-9 items-center justify-center rounded-full border border-border">
-              <Bell className="size-[18px]" />
-              {unreadNotices ? <span className="bg-destructive absolute top-1.5 right-2 size-2 rounded-full" /> : null}
-            </Link>
-            <button type="button" aria-label="Menu" onClick={() => setMenuOpen(true)} className="flex size-9 items-center justify-center rounded-full">
-              <Menu className="size-5" />
-            </button>
-          </div>
-          {loading ? (
-            <p className="text-muted-foreground text-sm">Loading your tenancy…</p>
-          ) : lease ? (
-            <PropertySwitchBar />
-          ) : (
-            <p className="text-muted-foreground text-sm">No property linked</p>
-          )}
-        </section>
+        <div className="flex items-center gap-3">
+          <h1 className="min-w-0 flex-1 truncate text-[27px] leading-tight font-bold text-[#073F5D]">{name ? `Hi, ${name}` : 'Hi'}</h1>
+          <Link href={ROUTES.NOTIFICATIONS} aria-label="Notifications" className="relative flex size-10 items-center justify-center rounded-[14px] border border-[#deebe7] bg-white text-[#073F5D]">
+            <Bell className="size-5" />
+            {unreadNotices ? <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-[#00ad81] ring-2 ring-white" /> : null}
+          </Link>
+        </div>
 
-        <h2 className="pt-1 text-lg font-bold">Quick Actions</h2>
-        <div className="grid grid-cols-2 gap-2.5">
+        {loading ? <p className="text-muted-foreground text-sm">Loading your tenancy…</p> : lease ? <PropertySwitchBar /> : <p className="text-muted-foreground text-sm">No property linked</p>}
+
+        <div className="grid grid-cols-4 gap-[3px] pt-1 pb-1">
           {actions.map((action) => (
-            <Link key={action.title} href={action.href} className="flex min-h-[132px] flex-col gap-2 rounded-[22px] bg-card p-4">
-              <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">
-                <action.icon className="size-[18px]" />
+            <Link key={action.title} href={action.href} className="flex flex-col items-center text-center text-[11px] leading-4 font-semibold text-[#073F5D]">
+              <span className="mb-1.5 flex size-[46px] items-center justify-center rounded-2xl border border-[#dcece6] bg-white text-[#00856b]">
+                <action.icon className="size-5" />
               </span>
-              <span className="text-[15px] font-bold">{action.title}</span>
-              <span className="text-muted-foreground text-xs leading-4">{action.subtitle}</span>
+              {action.title}
             </Link>
           ))}
         </div>
 
-        {!loading && slides.length > 0 ? (
-          <>
-            <h2 className="pt-1 text-lg font-bold">Needs Your Attention</h2>
-            <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-              {slides.map((slide) => {
-                const body = (
-                  <>
-                    <span className="text-base font-bold">{slide.title}</span>
-                    <span className="flex items-end gap-2">
-                      <span className="min-w-0 flex-1">
-                        {slide.meta ? <span className="block text-xs text-[#ffe4e4]">{slide.meta}</span> : null}
-                        <span className="block text-[22px] leading-tight font-extrabold">{slide.value}</span>
-                      </span>
-                      {slide.action ? <span className="rounded-2xl bg-white px-2.5 py-1.5 text-xs font-bold text-primary">{slide.action}</span> : null}
-                    </span>
-                  </>
-                );
-                const className = 'flex w-[280px] shrink-0 flex-col gap-3 rounded-[22px] bg-destructive p-4 text-white';
-                return slide.href ? (
-                  <Link key={slide.id} href={slide.href} className={className}>
-                    {body}
-                  </Link>
-                ) : (
-                  <div key={slide.id} className={className}>
-                    {body}
-                  </div>
-                );
-              })}
-            </div>
-          </>
+        {!loading && !apiConnected && !profileUnlinked ? <p className="text-destructive text-sm">Could not load your tenancy.</p> : null}
+
+        {required.length > 0 ? (
+          <section className="space-y-2">
+            <SectionHeading title="Action required" />
+            {required.map((item) => (
+              <AttentionCard key={item.id} item={item} />
+            ))}
+          </section>
         ) : null}
 
-        {loading ? <p className="text-muted-foreground text-xs">Loading your tenancy…</p> : null}
-        {!loading && !apiConnected && !profileUnlinked ? (
-          <p className="text-destructive text-sm">Could not load your tenancy.</p>
+        {upcoming.length > 0 ? (
+          <section className="space-y-2">
+            <SectionHeading title="Upcoming" href={`${ROUTES.ACTIVITY}?filter=Upcoming`} />
+            <TaskGroup items={upcoming} />
+          </section>
         ) : null}
 
-            <h2 className="pt-1 text-lg font-bold">In progress</h2>
-        {loading ? (
-          <p className="text-muted-foreground text-xs">Loading your tenancy…</p>
-        ) : progress.length === 0 ? (
-          <p className="text-muted-foreground text-xs">Nothing is in progress.</p>
-        ) : (
-          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-            {progress.map((item) => {
-              const tone = statusTone(item.subtitle);
-              const pill = item.subtitle.split(' · ').pop() || item.subtitle;
-              return (
-                <Link key={item.id} href={hrefWithFrom(item.href, 'dashboard')} className="flex w-[260px] shrink-0 items-center gap-2.5 rounded-[22px] bg-card p-3.5">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
-                    <Wrench className="size-[18px]" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 text-sm font-bold">{item.title}</span>
-                    <span className="text-muted-foreground mt-0.5 block text-xs">{item.subtitle}</span>
-                    <span
-                      className={
-                        tone === 'done'
-                          ? 'mt-1.5 inline-block rounded-xl bg-[#e3f5ef] px-2 py-0.5 text-[11px] font-bold text-primary'
-                          : tone === 'attention'
-                            ? 'mt-1.5 inline-block rounded-xl bg-[#ffe1e1] px-2 py-0.5 text-[11px] font-bold text-destructive'
-                            : 'mt-1.5 inline-block rounded-xl bg-[#fff1d6] px-2 py-0.5 text-[11px] font-bold text-[#c47b12]'
-                      }
-                    >
-                      {pill}
-                    </span>
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        )}
+        {inProgress.length > 0 ? (
+          <section className="space-y-2">
+            <SectionHeading title="In progress" href={`${ROUTES.ACTIVITY}?filter=Active`} />
+            <TaskGroup items={inProgress} />
+          </section>
+        ) : null}
+
+        {caughtUp ? (
+          <section className="rounded-[17px] bg-white px-4 py-8 text-center">
+            <p className="text-lg font-bold text-[#073F5D]">You’re all caught up</p>
+            <p className="text-muted-foreground mt-1 text-sm">No pending actions or upcoming appointments.</p>
+          </section>
+        ) : null}
+
+        {caughtUp && recent.length > 0 ? (
+          <section className="space-y-2">
+            <SectionHeading title="Recently completed" href={`${ROUTES.ACTIVITY}?filter=Completed`} />
+            <TaskGroup items={recent} />
+          </section>
+        ) : null}
       </div>
-
-      {menuOpen ? (
-        <div className="fixed inset-0 z-[60]">
-          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/30" onClick={() => setMenuOpen(false)} />
-          <div className="absolute top-0 right-0 flex h-full w-[min(100%,20rem)] flex-col bg-card">
-            <div className="flex items-center justify-between px-4 py-3">
-              <p className="text-muted-foreground text-xs font-medium uppercase">Menu</p>
-              <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
-                <X className="size-5" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              {MENU.map((item) => (
-                <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="block px-4 py-3 text-sm">
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="text-destructive px-4 py-4 text-left text-sm font-semibold"
-            >
-              Sign out
-            </button>
-          </div>
-        </div>
-      ) : null}
     </TenantShell>
   );
 }

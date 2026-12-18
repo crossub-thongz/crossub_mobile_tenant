@@ -32,7 +32,7 @@ function initials(name: string): string {
 
 export default function ProfilePage() {
   const { user, status, logout } = useAuth();
-  const { tenancies, lease, selectTenancy } = useTenantData();
+  const { tenancies, lease, selectTenancy, notifications } = useTenantData();
   const current = tenancies.filter((item) => isCurrentTenancy(item.status));
   const shown = current.find((item) => item.id === lease?.id) ?? current[0] ?? null;
   const name = user ? displayName(user) : 'Name not recorded';
@@ -44,7 +44,13 @@ export default function ProfilePage() {
   return (
     <TenantShell>
       <div className="space-y-3">
-        <h1 className="text-[27px] font-bold tracking-tight">Profile</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="min-w-0 flex-1 text-[27px] font-bold tracking-tight text-[#073F5D]">Profile</h1>
+          <Link href={ROUTES.NOTIFICATIONS} aria-label="Notifications" className="relative flex size-10 items-center justify-center rounded-[14px] border border-[#deebe7] bg-white text-[#073F5D]">
+            <Bell className="size-5" />
+            {notifications.some((item) => !item.read) ? <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-[#00ad81] ring-2 ring-white" /> : null}
+          </Link>
+        </div>
         {status === 'loading' ? <p className="text-muted-foreground text-sm">Loading profile…</p> : null}
         {current.length > 0 ? (
           <PropertySwitchBar />
