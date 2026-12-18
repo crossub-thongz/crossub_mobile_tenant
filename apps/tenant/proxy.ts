@@ -19,10 +19,10 @@ export function proxy(req: NextRequest) {
   const hasAccess = req.cookies.has(COOKIE_ACCESS);
   const path = req.nextUrl.pathname;
 
-  // Guests land on browse; signed-in tenants land on home.
+  // Guests land on sign-in; signed-in tenants land on home.
   if (path === '/' || path === '') {
     const url = req.nextUrl.clone();
-    url.pathname = hasAccess ? ROUTES.DASHBOARD : ROUTES.PROPERTIES;
+    url.pathname = hasAccess ? ROUTES.DASHBOARD : ROUTES.LOGIN;
     return NextResponse.redirect(url);
   }
 
