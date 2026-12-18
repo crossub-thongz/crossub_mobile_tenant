@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -10,7 +11,6 @@ import {
   LogOut,
   Menu,
   MessageCircle,
-  RefreshCw,
   UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -25,7 +25,7 @@ import { cn, displayName } from '@/lib/utils';
 const PRIMARY_NAV = [
   { href: ROUTES.ACTIVITY, label: 'Activity', icon: List, home: false },
   { href: ROUTES.MESSAGES, label: 'Inbox', icon: MessageCircle, home: false },
-  { href: ROUTES.DASHBOARD, label: 'Home', icon: RefreshCw, home: true },
+  { href: ROUTES.DASHBOARD, label: 'Home', icon: null, home: true },
   { href: ROUTES.ACCOUNTING, label: 'Payments', icon: CreditCard, home: false },
   { href: ROUTES.PROFILE, label: 'Profile', icon: UserRound, home: false },
 ] as const;
@@ -277,17 +277,17 @@ export function TenantShell({
                   )}
                 >
                   {home ? (
-                    <span className="absolute -top-10 flex size-14 items-center justify-center rounded-full bg-primary text-white shadow-md">
-                      <Icon className="size-6" />
+                    <span className="absolute -top-10 size-14 overflow-hidden rounded-full shadow-md">
+                      <Image src="/brand/home-tab.png" alt="" width={56} height={56} className="size-14" />
                     </span>
-                  ) : (
+                  ) : Icon ? (
                     <span className="relative">
                       <Icon className="size-[22px]" />
                       {badge ? (
                         <span className="bg-destructive absolute -top-0.5 -right-1 size-2 rounded-full" />
                       ) : null}
                     </span>
-                  )}
+                  ) : null}
                   <span className={cn('truncate', home && 'mt-7')}>{label}</span>
                 </Link>
               );
