@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { useTenantData } from '@/components/providers/tenant-data-provider';
+import { PageBackButton } from '@/components/layout/tenant-shell';
 import { PropertySwitchBar } from '@/components/tenant/property-switch-bar';
 import { ROUTES } from '@/constants/routes';
 import { createTenantMessageThread, uploadMaintenancePhotoFile } from '@/lib/crossub-api/tenant-account-client';
@@ -175,19 +176,25 @@ export function TrustPayments() {
 
   return (
     <div className="space-y-3">
+      {page !== 'home' ? (
+        <div className="flex items-center">
+          <PageBackButton onClick={() => setPage(page === 'detail' ? 'history' : 'home')} />
+          <Link href={ROUTES.NOTIFICATIONS} aria-label="Notifications" className="relative ml-auto flex size-10 shrink-0 items-center justify-center rounded-[14px] border border-[#deebe7] bg-white text-[#073F5D]">
+            <Bell className="size-5" />
+            {notifications.some((item) => !item.read) ? <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-[#00ad81] ring-2 ring-white" /> : null}
+          </Link>
+        </div>
+      ) : null}
       <div className="flex items-center gap-2">
         <h1 className="min-w-0 flex-1 text-[27px] font-bold tracking-tight text-[#073F5D]">{title}</h1>
-        <Link href={ROUTES.NOTIFICATIONS} aria-label="Notifications" className="relative flex size-10 shrink-0 items-center justify-center rounded-[14px] border border-[#deebe7] bg-white text-[#073F5D]">
-          <Bell className="size-5" />
-          {notifications.some((item) => !item.read) ? <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-[#00ad81] ring-2 ring-white" /> : null}
-        </Link>
+        {page === 'home' ? (
+          <Link href={ROUTES.NOTIFICATIONS} aria-label="Notifications" className="relative flex size-10 shrink-0 items-center justify-center rounded-[14px] border border-[#deebe7] bg-white text-[#073F5D]">
+            <Bell className="size-5" />
+            {notifications.some((item) => !item.read) ? <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-[#00ad81] ring-2 ring-white" /> : null}
+          </Link>
+        ) : null}
       </div>
       <PropertySwitchBar />
-      {page !== 'home' ? (
-        <button type="button" className="text-sm font-semibold" onClick={() => setPage(page === 'detail' ? 'history' : 'home')}>
-          Back
-        </button>
-      ) : null}
 
       {page === 'detail' && selected ? (
         <section className="rounded-[18px] bg-card p-4">

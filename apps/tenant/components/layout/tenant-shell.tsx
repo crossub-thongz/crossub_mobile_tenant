@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  ArrowLeft,
   Bell,
   CreditCard,
   KeyRound,
@@ -31,6 +32,25 @@ const PRIMARY_NAV = [
 ] as const;
 
 const MORE_NAV = SIGNED_IN_MENU;
+
+const backButtonClass =
+  'inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[#D6E6E1] bg-white text-[#115B5C] transition-[transform,background-color] duration-150 ease-out hover:bg-[#edf7f3] active:scale-95';
+
+export function PageBackButton({ href, onClick }: { href?: string; onClick?: () => void }) {
+  const icon = <ArrowLeft className="size-5" strokeWidth={1.8} aria-hidden />;
+  if (href) {
+    return (
+      <Link href={href} aria-label="Back" title="Back" className={backButtonClass}>
+        {icon}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" onClick={onClick} aria-label="Back" title="Back" className={backButtonClass}>
+      {icon}
+    </button>
+  );
+}
 
 function isActive(pathname: string, href: string): boolean {
   if (href === ROUTES.DASHBOARD) return pathname === href;
@@ -158,9 +178,7 @@ export function TenantShell({
       >
         <div className="flex h-14 items-center justify-between gap-2 px-4">
           {backHref ? (
-            <Link href={backHref} className="text-primary -ml-1 text-sm font-medium">
-              ← Back
-            </Link>
+            <PageBackButton href={backHref} />
           ) : (
             <Link
               href={applicantMode ? ROUTES.PROPERTIES : ROUTES.DASHBOARD}
