@@ -1,15 +1,13 @@
 'use client';
 
-import Link from 'next/link';
 import { AlertCircle } from 'lucide-react';
 
 import { useTenantData } from '@/components/providers/tenant-data-provider';
-import { ROUTES } from '@/constants/routes';
 import { ARREARS_STAGE_LABEL } from '@/lib/tenant-labels';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
 export function ArrearsBanner() {
-  const { arrears, showsLedger } = useTenantData();
+  const { arrears } = useTenantData();
   if (!arrears || arrears.stage === 'resolved') return null;
 
   const urgent = arrears.stage === 'termination_notice';
@@ -32,14 +30,6 @@ export function ArrearsBanner() {
         Outstanding: <strong>{formatCurrency(arrears.outstandingAmount)}</strong> · Due{' '}
         {formatDate(arrears.dueDate)}
       </p>
-      {showsLedger ? (
-        <Link
-          href={`${ROUTES.ACCOUNTING}#pay-rent`}
-          className="text-primary mt-2 inline-block text-xs font-medium"
-        >
-          Pay rent now →
-        </Link>
-      ) : null}
       </div>
     </div>
   );

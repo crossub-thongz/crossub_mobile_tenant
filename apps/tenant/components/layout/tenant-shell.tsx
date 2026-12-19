@@ -291,7 +291,7 @@ export function TenantShell({
                   href={href}
                   className={cn(
                     'relative flex min-w-0 flex-1 flex-col items-center gap-1 text-[11px] font-semibold',
-                    home || active ? 'text-primary' : 'text-[#9aa8a1]',
+                    active ? 'text-primary' : 'text-[#9aa8a1]',
                   )}
                 >
                   {home ? (

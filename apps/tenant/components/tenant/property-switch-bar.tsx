@@ -1,10 +1,11 @@
 'use client';
 
-import { ArrowRightLeft, Home } from 'lucide-react';
+import { Home } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { useTenantData } from '@/components/providers/tenant-data-provider';
+import { SwitchArrows } from '@/components/tenant/switch-arrows';
 import { ROUTES } from '@/constants/routes';
 import { addressLines } from '@/lib/address-lines';
 import { isCurrentTenancy } from '@/lib/tenant-selection';
@@ -104,7 +105,7 @@ export function PropertySwitchBar({
       <>
         <Home className="mt-0.5 size-[17px] shrink-0 text-[#158866]" strokeWidth={1.8} />
         <span className="min-w-0 flex-1 text-[13px] leading-snug">{fullLine}</span>
-        {canSwitch ? <ArrowRightLeft className="mt-0.5 size-5 shrink-0 text-[#008566]" strokeWidth={1.8} aria-hidden /> : null}
+        {canSwitch ? <SwitchArrows className="mt-0.5 size-5 shrink-0 text-[#008566]" /> : null}
       </>
     );
     if (!canSwitch) return <div className="my-1 flex items-start gap-[7px] text-left">{row}</div>;
@@ -126,11 +127,11 @@ export function PropertySwitchBar({
         <Home className="size-[18px]" strokeWidth={1.8} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-bold text-[#073f5d]">{lines.street}</span>
-        {lines.locality ? <span className="block truncate text-xs text-[#627774]">{lines.locality}</span> : null}
+        <span className="block text-[15px] font-bold leading-snug break-words text-[#073f5d]">{lines.street}</span>
+        {lines.locality ? <span className="block text-xs leading-snug break-words text-[#627774]">{lines.locality}</span> : null}
       </span>
-      <span className="rounded-full bg-[#dcf5ec] px-2 py-1 text-[11px] font-semibold text-[#09654f]">Tenant</span>
-      <ArrowRightLeft className="size-5 shrink-0 text-[#008566]" strokeWidth={1.8} aria-hidden />
+      <span className="shrink-0 rounded-full bg-[#dcf5ec] px-2 py-1 text-[11px] font-semibold text-[#09654f]">Tenant</span>
+      <SwitchArrows className="size-5 shrink-0 text-[#008566]" />
     </>
   );
   const className = 'flex w-full items-center gap-[11px] rounded-2xl border border-[#d6eae3] bg-white px-3 py-[11px] text-left';

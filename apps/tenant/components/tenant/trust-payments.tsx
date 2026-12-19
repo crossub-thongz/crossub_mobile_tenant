@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, Building2, ChevronDown, ChevronUp, Copy, History } from 'lucide-react';
+import { Bell, Building2, ChevronDown, ChevronUp, Copy, FileText, History } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -56,7 +56,7 @@ function dateError(value: string): string | null {
 export function TrustPayments() {
   const { lease, ledgerConnected, refresh, notifications } = useTenantData();
   const [page, setPage] = useState<Page>('home');
-  const [bankOpen, setBankOpen] = useState(false);
+  const [bankOpen, setBankOpen] = useState(true);
   const [breakdown, setBreakdown] = useState(false);
   const [records, setRecords] = useState<ProofRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -336,7 +336,12 @@ export function TrustPayments() {
 
           <h2 className="px-1 text-[17px] font-semibold">Payment methods</h2>
           {bankRows.length === 0 ? (
-            <p className="px-1 text-sm text-[#607673]">No payment method is on file for this tenancy.</p>
+            <p className="px-1 text-sm text-[#607673]">
+              No payment method is on file for this tenancy.{' '}
+              <Link href={`${ROUTES.MESSAGES_NEW}?subject=${encodeURIComponent('Rent payment')}`} className="font-semibold text-[#08795e]">
+                Contact property manager
+              </Link>
+            </p>
           ) : (
             <section className="overflow-hidden rounded-[20px] border border-[#dfebe7] bg-white">
               <button type="button" className="flex min-h-[60px] w-full items-center gap-3 px-4 text-left font-semibold" onClick={() => setBankOpen((open) => !open)}>
@@ -366,14 +371,14 @@ export function TrustPayments() {
                 <History className="size-5" /> Rent history & receipts
               </Link>
             ) : null}
-            <Link href="/accounting/invoices" className={`flex min-h-[60px] items-center justify-between px-4 text-sm font-semibold ${ledgerConnected ? 'border-t border-[#e5efeb]' : ''}`}>
-              Invoices <span className="text-[#77918b]">›</span>
+            <Link href="/accounting/invoices" className={`flex min-h-[60px] items-center gap-3 px-4 text-sm font-semibold ${ledgerConnected ? 'border-t border-[#e5efeb]' : ''}`}>
+              <FileText className="size-5" /> Invoices <span className="ml-auto text-[#77918b]">›</span>
             </Link>
-            <button type="button" className="flex min-h-[60px] w-full items-center justify-between border-t border-[#e5efeb] px-4 text-left text-sm font-semibold" onClick={() => setPage('history')}>
-              Payment submissions <span className="text-[#77918b]">›</span>
+            <button type="button" className="flex min-h-[60px] w-full items-center gap-3 border-t border-[#e5efeb] px-4 text-left text-sm font-semibold" onClick={() => setPage('history')}>
+              <History className="size-5" /> Payment submissions <span className="ml-auto text-[#77918b]">›</span>
             </button>
           </section>
-          <Link href={ROUTES.MESSAGES_NEW} className="block w-full rounded-full bg-[#159b76] py-3.5 text-center text-sm font-semibold text-white">
+          <Link href={`${ROUTES.MESSAGES_NEW}?subject=${encodeURIComponent('Rent payment')}`} className="block py-2 text-center text-sm font-semibold text-[#08795e]">
             Contact property manager
           </Link>
         </>
