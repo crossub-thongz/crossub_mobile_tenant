@@ -1,14 +1,11 @@
 'use client';
 
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useLayoutEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import { z } from 'zod';
 
 import { useAuth } from '@/components/providers/auth-provider';
 import { PASSWORD_MAX } from '@/constants/auth';
@@ -18,35 +15,39 @@ import type { AuthUser } from '@/lib/auth-types';
 import { clearForeignPortalSession, isTenantPortalUser } from '@/lib/tenant-auth';
 import { tenantPostAuthPath } from '@/lib/tenant-post-auth';
 
-/**
- * ⚠️ `password` deliberately carries NO `.min(PASSWORD_MIN)`. Signing in VERIFIES a password;
- * it does not SET one. The length policy belongs on the screens that set a password, and the
- * setup/reset page on crossub_web still enforces it. A minimum here cannot admit an account
- * the API would reject; it can only lock out an account whose password predates the policy,
- * and it does so in the BROWSER, so the request never reaches the API and nothing is logged
- * server-side.
- *
- * `LoginDto` dropped this same rule on 10 Aug 2026 after it locked out 23 of the 43 migrated
- * agent logins, and `login-dto-validation.spec.ts` pins it there. The agent app's copy was
- * fixed with it; this one was missed, and it fails in a nastier way than a 401 — the form
- * greys out with "Min 10 characters" under a password that is perfectly correct, which reads
- * as "my password is wrong" rather than "this app will not let me try".
- *
- * `.max(PASSWORD_MAX)` stays: it bounds what is handed to Argon2 and is a cost guard, not a
- * policy statement. Do not "restore" the minimum here for symmetry with the setter forms.
- */
-const loginSchema = z.object({
-  email: z.string().email('Enter a valid email'),
-  password: z.string().min(1, 'Enter your password').max(PASSWORD_MAX),
-});
+import './login.css';
 
-type LoginValues = z.infer<typeof loginSchema>;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const AUTH_FAILED = 'That email and password did not match. Try again.';
+const NETWORK_FAILED = 'Unable to sign in. Check your connection and try again.';
 
 export default function LoginPage() {
   const { refresh, status, user } = useAuth();
   const searchParams = useSearchParams();
-  const [showPassword, setShowPassword] = useState(false);
   const wrongPortal = searchParams.get('wrongPortal') === '1';
+  const sessionExpired = searchParams.get('session') === 'expired';
+  const openResetOnLoad = searchParams.get('reset') === '1';
+
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const resetRef = useRef<HTMLInputElement>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
+  const submitLock = useRef(false);
+  const resetLock = useRef(false);
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(sessionExpired ? 'Your session ended. Sign in again.' : null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetSent, setSheetSent] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetSending, setResetSending] = useState(false);
 
   useLayoutEffect(() => {
     if (status !== 'authed' || !user) return;
@@ -55,118 +56,285 @@ export default function LoginPage() {
 
   useLayoutEffect(() => {
     if (!wrongPortal) return;
-    toast.error(
-      'This portal is for tenants only. Staff accounts should use the CROSSUB admin portal.',
-    );
+    toast.error('This portal is for tenants only. Staff accounts should use the CROSSUB admin portal.');
   }, [wrongPortal]);
 
-  const loginForm = useForm<LoginValues>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
-  });
+  const openReset = () => {
+    lastFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setResetEmail(email);
+    setResetError(null);
+    setSheetSent(false);
+    setSheetOpen(true);
+  };
 
-  const onLogin = async (values: LoginValues) => {
+  const closeSheet = () => {
+    setSheetOpen(false);
+    setSheetSent(false);
+    setResetError(null);
+    lastFocus.current?.focus();
+  };
+
+  useEffect(() => {
+    if (openResetOnLoad) openReset();
+    // Open the sheet once when Forgot password lands here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openResetOnLoad]);
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeSheet();
+    };
+    window.addEventListener('keydown', onKey);
+    const focusTimer = window.setTimeout(() => {
+      if (sheetSent) return;
+      resetRef.current?.focus();
+    }, 0);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.clearTimeout(focusTimer);
+    };
+  }, [sheetOpen, sheetSent]);
+
+  const togglePassword = () => {
+    const input = passwordRef.current;
+    const start = input?.selectionStart ?? password.length;
+    const end = input?.selectionEnd ?? password.length;
+    setShowPassword((current) => !current);
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(start, end);
+    });
+  };
+
+  const validateLogin = () => {
+    const nextEmail = email.trim();
+    let first: 'email' | 'password' | null = null;
+    if (!nextEmail) {
+      setEmailError('Enter your email address.');
+      first = 'email';
+    } else if (!EMAIL_PATTERN.test(nextEmail)) {
+      setEmailError('Enter a valid email address.');
+      first = 'email';
+    } else {
+      setEmailError(null);
+    }
+    if (!password) {
+      setPasswordError('Enter your password.');
+      if (!first) first = 'password';
+    } else if (password.length > PASSWORD_MAX) {
+      setPasswordError('Enter your password.');
+      if (!first) first = 'password';
+    } else {
+      setPasswordError(null);
+    }
+    if (first === 'email') emailRef.current?.focus();
+    if (first === 'password') passwordRef.current?.focus();
+    return !first;
+  };
+
+  const onLogin = async (event: FormEvent) => {
+    event.preventDefault();
+    if (submitLock.current) return;
+    setFormError(null);
+    if (!validateLogin()) return;
+    submitLock.current = true;
+    setSubmitting(true);
     try {
-      const result = await api.post<{ user: AuthUser }>('/auth/login', values);
+      const result = await api.post<{ user: AuthUser }>('/auth/login', {
+        email: email.trim(),
+        password,
+      });
       if (!isTenantPortalUser(result.user)) {
         await clearForeignPortalSession();
-        toast.error(
-          'This portal is for tenants only. Use the CROSSUB admin portal for staff accounts.',
-        );
+        toast.error('This portal is for tenants only. Use the CROSSUB admin portal for staff accounts.');
         return;
       }
       await refresh();
       const me = await api.get<{ user: AuthUser }>('/auth/me');
       window.location.assign(tenantPostAuthPath(me.user));
-      return;
     } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.status === 401) {
-          loginForm.setError('password', {
-            message:
-              'That email and password did not match. If you have not set a password yet, use Forgot password to get a new invitation link.',
-          });
-          return;
-        }
-        toast.error(`Sign in failed (${err.status}). Is crossub_web API running?`);
+      if (err instanceof ApiError && err.status === 401) {
+        setFormError(AUTH_FAILED);
         return;
       }
-      toast.error('Unable to sign in. Check your connection and try again.');
+      setFormError(NETWORK_FAILED);
+    } finally {
+      submitLock.current = false;
+      setSubmitting(false);
     }
   };
 
-  const isSubmitting = loginForm.formState.isSubmitting;
+  const sendReset = async (event?: FormEvent) => {
+    event?.preventDefault();
+    if (resetLock.current) return;
+    const nextEmail = resetEmail.trim();
+    if (!nextEmail || !EMAIL_PATTERN.test(nextEmail)) {
+      setResetError('Enter a valid email address.');
+      resetRef.current?.focus();
+      return;
+    }
+    resetLock.current = true;
+    setResetSending(true);
+    setResetError(null);
+    try {
+      await api.post('/auth/forgot-password', { email: nextEmail });
+      setSheetSent(true);
+    } catch {
+      setResetError('Unable to send the reset link. Check your connection and try again.');
+    } finally {
+      resetLock.current = false;
+      setResetSending(false);
+    }
+  };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background px-6 py-8 text-foreground">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-2">
-        <Image src="/crossub-mark.png" alt="" width={128} height={128} priority className="mb-2 size-32 rounded-[32px]" />
-        <h1 className="text-center text-[28px] font-extrabold tracking-tight">Your rental home, made simple.</h1>
-        <p className="text-muted-foreground mb-2 text-center text-[13px] leading-5">
-          Sign in with the account from your tenancy invitation.
-        </p>
-        <form onSubmit={loginForm.handleSubmit(onLogin)} className="flex w-full flex-col gap-2.5 rounded-3xl bg-card p-4">
-          <input
-            id="email"
-            type="email"
-            placeholder="Email address"
-            autoComplete="email"
-            className="h-12 w-full rounded-2xl border border-border bg-white px-3 text-sm outline-none focus:border-primary"
-            {...loginForm.register('email')}
-          />
-          {loginForm.formState.errors.email ? (
-            <p className="text-destructive text-[13px]">{loginForm.formState.errors.email.message}</p>
-          ) : null}
-          <div className="relative">
+    <div className="login-page">
+      <div className="login-arc" aria-hidden="true" />
+      <div className="login-arc-inner" aria-hidden="true" />
+      <div className="login-shell">
+        <div className="login-hero">
+          <div className="login-brand">
+            <Image src="/login/mark.png" alt="" width={36} height={36} priority />
+            <span className="login-wordmark">Crossub</span>
+          </div>
+          <h1 className="login-title">Welcome back</h1>
+          <p className="login-sub">Sign in to your tenant account.</p>
+        </div>
+
+        <form onSubmit={(event) => void onLogin(event)} noValidate>
+          <label className="login-label" htmlFor="email">
+            Email address
+          </label>
+          <div className={`login-field${emailError ? ' is-error' : ''}`}>
             <input
+              ref={emailRef}
+              id="email"
+              type="email"
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="email"
+              placeholder="name@example.com"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (emailError) setEmailError(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  passwordRef.current?.focus();
+                }
+              }}
+            />
+          </div>
+          {emailError ? <p className="login-error">{emailError}</p> : null}
+
+          <div className="login-password-row">
+            <label className="login-label" htmlFor="password">
+              Password
+            </label>
+            <button type="button" className="login-forgot" onClick={openReset}>
+              Forgot password?
+            </button>
+          </div>
+          <div className={`login-field${passwordError ? ' is-error' : ''}`}>
+            <input
+              ref={passwordRef}
               id="password"
               type={showPassword ? 'text' : 'password'}
-              placeholder="Password"
               autoComplete="current-password"
-              className="h-12 w-full rounded-2xl border border-border bg-white px-3 pr-12 text-sm outline-none focus:border-primary"
-              {...loginForm.register('password')}
+              placeholder="Enter your password"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (passwordError) setPasswordError(null);
+              }}
             />
             <button
               type="button"
-              onClick={() => setShowPassword((value) => !value)}
-              className="text-muted-foreground absolute top-0 right-1 flex h-12 w-10 items-center justify-center"
+              className="login-eye"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={togglePassword}
             >
-              {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+              <Image
+                src={showPassword ? '/login/password-hide.png' : '/login/password-show.png'}
+                alt=""
+                width={19}
+                height={19}
+              />
             </button>
           </div>
-          {loginForm.formState.errors.password ? (
-            <p className="text-destructive text-[13px]">{loginForm.formState.errors.password.message}</p>
-          ) : null}
-          <Link href={ROUTES.FORGOT_PASSWORD} className="self-end text-[13px] font-bold text-primary">
-            Forgot Password?
-          </Link>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex h-12 items-center justify-center rounded-3xl bg-primary text-base font-bold text-white disabled:opacity-70"
-          >
-            {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : 'Sign in →'}
+          {passwordError ? <p className="login-error">{passwordError}</p> : null}
+          {formError ? <p className="login-error">{formError}</p> : null}
+
+          <button type="submit" className="login-primary" disabled={submitting}>
+            {submitting ? <Loader2 className="size-4 animate-spin" /> : 'Sign in'}
           </button>
         </form>
-        <div className="mt-4 flex flex-col items-center gap-2">
-          <p className="text-muted-foreground text-[13px]">Existing Tenant?</p>
-          <Link href={ROUTES.PROPERTIES} className="font-bold text-primary">
-            Browse listings
-          </Link>
-          <Link href="/invite" className="font-bold text-primary">
-            I have an invitation
-          </Link>
+
+        <div className="login-extra">
+          <Link href="/invite">I have an invitation</Link>
+          <Link href={ROUTES.PROPERTIES}>Browse listings</Link>
         </div>
+
+        <footer className="login-footer">
+          <a href="https://www.crossub.com/AU/privacy">Privacy Policy</a>
+          <span className="login-dot" aria-hidden="true">
+            ·
+          </span>
+          <a href="https://www.crossub.com/AU/terms">Terms of Use</a>
+        </footer>
       </div>
-      <div className="flex justify-center gap-5 pb-2">
-        <a href="https://www.crossub.com/AU/privacy" className="text-muted-foreground text-xs">
-          Privacy policy
-        </a>
-        <a href="https://www.crossub.com/AU/terms" className="text-muted-foreground text-xs">
-          Terms of use
-        </a>
-      </div>
+
+      {sheetOpen ? (
+        <div
+          className="login-shade"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeSheet();
+          }}
+        >
+          <div className="login-sheet" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+            <button type="button" className="login-close" aria-label="Close" onClick={closeSheet}>
+              ×
+            </button>
+            {sheetSent ? (
+              <>
+                <h2 id="reset-title">Check your email</h2>
+                <p>If that address has an account, the reset link is on its way.</p>
+                <button type="button" className="login-primary" onClick={closeSheet}>
+                  Done
+                </button>
+              </>
+            ) : (
+              <form onSubmit={(event) => void sendReset(event)}>
+                <h2 id="reset-title">Reset password</h2>
+                <p>Enter your account email to receive a reset link.</p>
+                <div className={`login-field${resetError ? ' is-error' : ''}`}>
+                  <input
+                    ref={resetRef}
+                    type="email"
+                    aria-label="Email address"
+                    autoComplete="email"
+                    placeholder="name@example.com"
+                    value={resetEmail}
+                    onChange={(event) => {
+                      setResetEmail(event.target.value);
+                      if (resetError) setResetError(null);
+                    }}
+                  />
+                </div>
+                {resetError ? <p className="login-error">{resetError}</p> : null}
+                <button type="submit" className="login-primary" disabled={resetSending}>
+                  {resetSending ? <Loader2 className="size-4 animate-spin" /> : 'Send reset link'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
